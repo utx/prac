@@ -399,7 +399,7 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
   await p.evaluate(() => { const n = __rr.PF.hook.nests()[0]; __rr.PF.hook.teleport(Math.floor(n.x / 16)); }); await p.waitForTimeout(150); await p.keyboard.press("KeyE"); await p.waitForTimeout(100);
   await p.evaluate(() => __rr.PF.hook.god(true));
   /* out of rounds: a supply drop comes (never stuck) */
-  await p.evaluate(() => __rr.PF.hook.setRounds(0)); await p.waitForTimeout(5800);
+  await p.evaluate(() => __rr.PF.hook.setRounds(0)); for (let k = 0; k < 80 && !((await p.evaluate(() => __rr.PF.hook.state().rounds)) > 0); k++) await p.waitForTimeout(200);
   if (!((await p.evaluate(() => __rr.PF.hook.state().rounds)) > 0)) bad("running out of sniper rounds at a nest should bring a supply drop");
   /* the round: more enemies arrive during it; knocking out every one wins it, opens the gate and shows "round won" */
   { const n0 = await p.evaluate(() => __rr.PF.hook.nests()[0]); if (!(n0.left > n0.alive)) bad(`more enemies should arrive during the round (${JSON.stringify(n0)})`);
@@ -461,8 +461,10 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
     if ((await p.evaluate(() => __rr.PF.hook.state().hearts)) < hearts0 && !(await p.evaluate(() => __rr.PF.hook.splats()))) bad("losing a heart to a sniper should splat the screen");
     if (shots) await p.screenshot({ path: path.join(shots, "rr-ouch.png") });
     /* the other sentries are held still for this one, so only the sentry we shoot could fire */
-    await p.evaluate(() => { window.__fi = __rr.PF.hook.forceAim(); __rr.PF.hook.quiet(); }); await p.waitForTimeout(100);
-    await p.evaluate(() => { __rr.PF.hook.aimAt(window.__fi, "body"); __rr.PF.hook.fire(); __rr.PF.hook.quiet(); }); await p.waitForTimeout(1500);
+    /* aim and shoot in the same step as the forced aim, so no game time passes in between (CI's round trips are slow) */
+    const al0 = await p.evaluate(() => __rr.PF.hook.foes().length);
+    await p.evaluate(() => { const i = __rr.PF.hook.forceAim(); __rr.PF.hook.quiet(); __rr.PF.hook.aimAt(i, "body"); __rr.PF.hook.fire(); }); await p.waitForTimeout(1500);
+    if ((await p.evaluate(() => __rr.PF.hook.foes().length)) !== al0 - 1) bad("a body shot on an aiming sentry should knock it out");
     if (await p.evaluate(() => __rr.PF.hook.incoming())) bad("shooting an aiming sentry first should stop its shot"); }
   await p.evaluate(() => __rr.PF.hook.aimAt(0, "body")); await p.evaluate(() => __rr.PF.hook.fire()); await p.waitForTimeout(80);
   /* surprise visitors: a warning, then a dog, a dinosaur or an old man on a bike charges along the level; touching one knocks you out */
@@ -609,7 +611,8 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
     await H(() => { __rr.PF.hook.spawnArrival("run"); __rr.PF.hook.spawnArrival("zip"); __rr.PF.hook.spawnArrival("jet"); }); await W(300);
     { const f = await foes(); for (const st of ["run", "zip", "fly"]) if (!f.some(q => q.state === st)) bad(`an enemy should arrive by ${st} (${JSON.stringify(f.map(q => q.state))})`); }
     if (shots) await pe.screenshot({ path: path.join(shots, "rr-arrivals.png") });
-    await W(5200); { const f = await foes(); if (f.some(q => q.state === "zip" || q.x < 10 || q.x > 470)) bad(`runners and zipliners should reach the ridge (${JSON.stringify(f.map(q => [q.state, Math.round(q.x)]))})`); }
+    for (let k = 0; k < 75 && (await foes()).some(q => q.state === "zip" || q.x < 10 || q.x > 470); k++) await W(200);
+    { const f = await foes(); if (f.some(q => q.state === "zip" || q.x < 10 || q.x > 470)) bad(`runners and zipliners should reach the ridge (${JSON.stringify(f.map(q => [q.state, Math.round(q.x)]))})`); }
     await shoot((await foes()).findIndex(q => q.kind === "jet")); if ((await foes()).some(q => q.kind === "jet")) bad("a shot should knock a jetpack trooper out of the sky");
     await nest({ mission: "train", start: ["rifle"], arrive: [["train", "rifle"], ["train", "rifle"]], decoys: 0 }); await H(() => __rr.PF.hook.arrive());
     for (let k = 0; k < 30 && !(await H(() => __rr.PF.hook.foes().filter(q => q.state === "train").length === 2 && __rr.PF.hook.foes().every(q => q.state !== "train" || q.x > 20))); k++) await W(150);
@@ -618,14 +621,15 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
     { const f = await foes(), m = await H(() => __rr.PF.hook.nests()[1].mis); if (f.some(q => q.state === "train") || !m.done) bad(`knocking out every train rider on board should complete the train run (${JSON.stringify([f, m])})`); }
     /* convoy: an enemy aiming at the truck damages it, not you */
     await nest({ mission: "convoy", start: ["rifle"], arrive: [], decoys: 0 }); await W(300);
-    { const h0 = await H(() => __rr.PF.hook.state().hearts); await H(() => __rr.PF.hook.forceAim("truck")); await W(2600);
+    { const h0 = await H(() => __rr.PF.hook.state().hearts); await H(() => __rr.PF.hook.forceAim("truck")); for (let k = 0; k < 50 && ((await H(() => __rr.PF.hook.truck())) || {}).hp === 3; k++) await W(200);
       const t = await H(() => __rr.PF.hook.truck()); if (!t || t.hp !== 2 || (await H(() => __rr.PF.hook.state().hearts)) !== h0) bad(`a shot at the truck should damage the truck (${JSON.stringify(t)})`); }
     if (shots) await pe.screenshot({ path: path.join(shots, "rr-convoy.png") });
     /* a mortar shell: ducking dodges it, standing up costs a heart (or the shield) */
     await H(() => __rr.PF.hook.god(false));
     await nest({ mission: "assault", start: ["mortar"], arrive: [], decoys: 0 });
     { const hs = () => H(() => __rr.PF.hook.state().hearts + __rr.PF.hook.state().shield), h0 = await hs();
-      await H(() => __rr.PF.hook.forceState(0, "load")); await pe.keyboard.down("KeyK"); await W(3600); await pe.keyboard.up("KeyK");
+      await H(() => __rr.PF.hook.forceState(0, "load")); await pe.keyboard.down("KeyK");
+      { let seen = false; for (let k = 0; k < 100; k++) { await W(100); const n = await H(() => __rr.PF.hook.incoming()); if (n) seen = true; else if (seen) break; } } await W(200); await pe.keyboard.up("KeyK");
       if ((await hs()) !== h0) bad("ducking should dodge a mortar shell");
       await H(() => __rr.PF.hook.forceState(0, "load")); let seen = false; for (let k = 0; k < 40 && (await hs()) === h0; k++) { await W(100); seen = seen || (await H(() => __rr.PF.hook.incoming())) > 0; }
       if (!seen || (await hs()) !== h0 - 1) bad("a mortar shell you can see coming should cost a heart (or the shield) if you stand"); }
@@ -671,9 +675,10 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
       for (let i = 0; i < 12; i++) { for (const q of __rr.briefing(L4, 1).concat(__rr.briefing(L4, 2), __rr.briefing(L3, 2))) if (out[q.gen] !== undefined) out[q.gen]++; } return out; });
     for (const [k, n] of Object.entries(f)) if (n < 6) bad(`${k} should come up most of the time in Silver Cliffs (${n} of 12)`); }
   /* losing: one retry with the same kit, then a new briefing */
-  await p.evaluate(() => __rr.PF.hook.lose()); await p.waitForTimeout(900);
+  /* (losing at a nest shows ROUND LOST first, so wait for the screen rather than a fixed time) */
+  await p.evaluate(() => __rr.PF.hook.lose()); for (let k = 0; k < 30 && !(await p.isVisible("#btn-retry")); k++) await p.waitForTimeout(150);
   if (!(await p.isVisible("#btn-retry"))) bad("losing should offer a retry with the same kit");
-  await p.click("#btn-retry"); await p.waitForTimeout(300); await p.evaluate(() => __rr.PF.hook.lose()); await p.waitForTimeout(900);
+  await p.click("#btn-retry"); await p.waitForTimeout(300); await p.evaluate(() => __rr.PF.hook.lose()); for (let k = 0; k < 30 && !(await p.isVisible("#scr-result")); k++) await p.waitForTimeout(150);
   if (await p.isVisible("#btn-retry")) bad("only one retry per briefing"); if (!(await p.isVisible("#btn-rebrief"))) bad("a new briefing should be offered");
   /* a boss */
   await p.evaluate(() => __rr.startBrief("1-boss"));
