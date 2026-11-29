@@ -567,13 +567,14 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
     await shoot(0, "head"); if (!((await H(() => __rr.PF.hook.vehicles())).stat.combo >= 2)) bad("two knock-outs in a row should make a combo");
     /* medic: wakes up a knocked-out enemy (once each) unless he is stopped */
     await nest({ mission: "assault", start: ["rifle", "rifle", "medic"], arrive: [], decoys: 0 });
-    const medicGo = () => H(() => { const f = __rr.PF.hook.foes(); __rr.PF.hook.forceState(f.findIndex(q => q.kind === "medic"), "hide", 1); });
+    /* wait (on the game, not the clock: CI runs slower) for the body to land, then send the medic to it */
+    const medicGo = async () => { for (let k = 0; k < 100 && !(await H(() => __rr.PF.hook.medicTo())); k++) await W(100); };
     await shoot(0, "head"); await medicGo();
-    let revived = false; for (let k = 0; k < 60 && !revived; k++) { await W(150); revived = (await foes()).some(f => f.revived); }
+    let revived = false; for (let k = 0; k < 150 && !revived; k++) { await W(150); revived = (await foes()).some(f => f.revived); }
     if (!revived) bad("a medic should wake up a knocked-out enemy");
     if (shots) await pe.screenshot({ path: path.join(shots, "rr-medic.png") });
     if (!(await ko(f => f.kind === "rifle" && !f.revived))) bad("a headshot should knock out the second rifleman"); await medicGo();
-    let healing = false; for (let k = 0; k < 60 && !healing; k++) { await W(100); healing = (await foes()).some(f => f.kind === "medic" && f.state === "heal"); }
+    let healing = false; for (let k = 0; k < 150 && !healing; k++) { await W(100); healing = (await foes()).some(f => f.kind === "medic" && f.state === "heal"); }
     if (!healing) bad("the medic should run to the knocked-out enemy and kneel to heal him");
     await ko(f => f.kind === "medic", "body"); await W(3500);
     { const f = await foes(); if (f.length !== 1 || !f[0].revived) bad(`knocking out the medic while he heals should stop the wake-up (${JSON.stringify(f)})`); }
