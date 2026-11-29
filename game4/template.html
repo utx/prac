@@ -329,11 +329,14 @@ const totalStars = () => Object.values(S.levels).reduce((a, x) => a + (x.stars |
 
 /* ================= picking questions ================= */
 function makeGen(g) { for (let k = 0; k < 80; k++) { const q = g.make(S.seed++ * 7919 + hash(g.id) % 1000); if (q) return q; } return null; }
-function pick(track, rung, avoid) {
+/* David, Nov 2026: skills he picked from sample questions for Silver Cliffs (world 2) come up there most of the time */
+const FEATURE = { 2: ["m-shape-3b", "m-back-4b", "t-space-3b", "t-space-4b"] };
+function pick(track, rung, avoid, world) {
   const gens = GENS.filter(g => g.track === track && g.rung === rung);
   if (gens.length) {
-    /* a template: least recently used template for this step, then fresh numbers */
-    const g = gens.slice().sort((a, b) => (S.seen[a.id] || 0) - (S.seen[b.id] || 0))[0];
+    /* a template: least recently used template for this step (a featured one 3 times in 4 in its world), then fresh numbers */
+    const fe = gens.filter(g => (FEATURE[world] || []).includes(g.id)), from = fe.length && Math.random() < 0.75 ? fe : gens;
+    const g = from.slice().sort((a, b) => (S.seen[a.id] || 0) - (S.seen[b.id] || 0))[0];
     return makeGen(g);
   }
   const pool = HAND.filter(q => q.track === track && q.rung === rung && !avoid.includes(q.id));
@@ -345,7 +348,7 @@ function pick(track, rung, avoid) {
 function briefing(L, stage = 0) {
   const out = [], ids = [];
   /* a question counts as seen as soon as it is put into a briefing, so leaving a briefing early never brings its questions straight back */
-  const add = (track, rung, role) => { const q = pick(track, rung, ids); if (q) { ids.push(q.id); S.seen[q.gen || q.id] = S.seed++; out.push(Object.assign({}, q, { role })); } };
+  const add = (track, rung, role) => { const q = pick(track, rung, ids, L.world); if (q) { ids.push(q.id); S.seen[q.gen || q.id] = S.seed++; out.push(Object.assign({}, q, { role })); } };
   if (L.boss) {
     /* the boss mixes six skills (3 maths, 2 thinking, 1 cloze), still climbing: steps 1, 2, 3, 3, 4, 4 */
     const bySub = (s, n) => ORDER.filter(t => TR[t].subject === s).sort(() => Math.random() - .5).slice(0, n);
@@ -500,7 +503,7 @@ let CH = null;
 function onChest(info, api) {
   const others = ORDER.filter(t => t !== curTrack()), track = others[Math.floor(Math.random() * others.length)];
   const steps = info.boss ? [[2, 3], [3, 3], [3, 4], [4, 4]][info.world - 1] : [[1, 2], [2, 3], [3, 3], [3, 4]][info.world - 1], rung = steps[Math.floor(Math.random() * steps.length)];
-  const q = pick(track, rung, []); if (!q) { api.lock(); api.resume(); return; }
+  const q = pick(track, rung, [], info.world); if (!q) { api.lock(); api.resume(); return; }
   S.seen[q.gen || q.id] = S.seed++; save();
   CH = { q, info, api, done: false };
   const t = TR[q.track], letters = "ABCDE", visual = q.visual || q.options.some(o => /<svg/.test(o));

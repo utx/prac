@@ -116,12 +116,13 @@ const TRACKS = [
     { ref: "PT2 Maths Q25", what: "splitting masses weighed in pairs", rungs: [3] },
     { ref: "PT2 Maths Q33", what: "a chain of age differences", rungs: [4] },
     { ref: "PT3 Maths Q24", what: "undoing operations, then a digit sum", rungs: [2] },
-    { ref: "PT3 Maths Q31", what: "two numbers from their sum and difference", rungs: [3] }],
+    { ref: "PT3 Maths Q31", what: "two numbers from their sum and difference", rungs: [3] },
+    { ref: "PT3 Thinking Q13", what: "letter values worked out from word scores", rungs: [4] }],
   rungs: [
     { title: "Balance the = sign", builds: "Missing numbers where both sides of = have a calculation.", traps: "giving the right-hand answer; using only part of a side." },
     { title: "Undo a number machine", builds: "Two-step machines and stories, undone last step first.", traps: "undoing in the wrong order; undoing only one step." },
     { title: "Two unknowns", builds: "Sum and difference; three things weighed in pairs.", traps: "halving the total; giving the smaller number; adding the pairs and stopping." },
-    { title: "Long chains", builds: "Three-step stories and chains of differences worked back from the end.", traps: "undoing in the wrong order; missing one step; adding a difference that should be taken away." }] },
+    { title: "Long chains", builds: "Three-step stories and chains of differences worked back from the end; and letter-value puzzles from word scores: start with the word that can only be made one way (every letter is at least 1), then use each value in the next word.", traps: "undoing in the wrong order; missing one step; adding a difference that should be taken away; counting a repeated letter once; giving another word's score." }] },
 
 { id: "shape", subject: "maths", name: "Shape, area and space", icon: "▱", cat: "Area, perimeter & 3D",
   ideas: ["Perimeter is the distance around; area is the space inside (count squares).",
@@ -143,7 +144,7 @@ const TRACKS = [
   rungs: [
     { title: "Perimeter with missing sides", builds: "L-shapes and steps: find each missing side from the opposite sides, then go all the way round.", traps: "adding only the labelled sides; finding the area instead." },
     { title: "Area of joined shapes", builds: "Splitting a shape into rectangles, and telling area and perimeter apart.", traps: "adding the perimeter; counting the overlap twice; multiplying the wrong pair of sides." },
-    { title: "Counting cubes", builds: "Models given as a plan with heights: how many cubes, and how many more to make a box.", traps: "counting only the top layer; counting the plan squares instead of cubes." },
+    { title: "Counting cubes", builds: "Models given as a plan with heights: how many cubes, and how many more to make a box; and how many centimetre cubes fill a box folded from a sheet with a square cut from each corner.", traps: "counting only the top layer; counting the plan squares instead of cubes; taking the corner off only one end of a side; forgetting the box's height." },
     { title: "Posts and paths", builds: "Fence posts round a shape and distances walked round it several times.", traps: "adding an extra post at each corner; counting the start twice." }] },
 
 /* ======================= THINKING SKILLS ======================= */
@@ -256,12 +257,14 @@ const TRACKS = [
     { ref: "PT2 Thinking Q4", what: "the side view of a block piece", rungs: [4] },
     { ref: "PT2 Thinking Q22", what: "a plan view from a side view", rungs: [4] },
     { ref: "PT1 Thinking Q28", what: "a floor plan from a view", rungs: [4] },
-    { ref: "PT2 Maths Q19", what: "which arrow gives this view", rungs: [4] }],
+    { ref: "PT2 Maths Q19", what: "which arrow gives this view", rungs: [4] },
+    { ref: "PT2 Maths Q28", what: "facing directions round a square", rungs: [3] },
+    { ref: "PT3 Thinking Q4", what: "pieces that pair up into the layers of a cube", rungs: [4] }],
   rungs: [
     { title: "Quarter turns", builds: "Turning a shape a quarter turn and seeing the result, by following one marked square.", traps: "turning the wrong way; flipping instead of turning; a half turn." },
     { title: "Turned or flipped?", builds: "Picking the one tile that is a mirror image among turned copies.", traps: "a turned copy that looks different at first sight." },
-    { title: "Nets of a cube", builds: "Which face ends up opposite another when a net is folded.", traps: "a face next to it in the net; a face that touches at a corner." },
-    { title: "Views of a model", builds: "From a plan with stack heights, picking the view from the front or side.", traps: "the view from the other side; the view from the back (mirror); the top view." }] },
+    { title: "Nets and compass corners", builds: "Which face ends up opposite another when a net is folded; and people at the corners of a square facing each other: a diagonal direction points to the opposite corner, north/south/east/west to the next corner along.", traps: "a face next to it in the net; a face that touches at a corner; turning round (the other person's direction); mixing up east and west." },
+    { title: "Views and pieces", builds: "From a plan with stack heights, picking the view from the front or side; and which pairs of pieces (one cube thick) fit together into the 3 by 3 layers of a cube.", traps: "the view from the other side; the view from the back (mirror); the top view; pairing pieces just because their cubes add to 9." }] },
 
 /* ======================= READING ======================= */
 { id: "word", subject: "reading", name: "The right word", icon: "Aa", cat: "Vocabulary & idioms",

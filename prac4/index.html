@@ -534,12 +534,13 @@ const TRACKS = [
     { ref: "PT2 Maths Q25", what: "splitting masses weighed in pairs", rungs: [3] },
     { ref: "PT2 Maths Q33", what: "a chain of age differences", rungs: [4] },
     { ref: "PT3 Maths Q24", what: "undoing operations, then a digit sum", rungs: [2] },
-    { ref: "PT3 Maths Q31", what: "two numbers from their sum and difference", rungs: [3] }],
+    { ref: "PT3 Maths Q31", what: "two numbers from their sum and difference", rungs: [3] },
+    { ref: "PT3 Thinking Q13", what: "letter values worked out from word scores", rungs: [4] }],
   rungs: [
     { title: "Balance the = sign", builds: "Missing numbers where both sides of = have a calculation.", traps: "giving the right-hand answer; using only part of a side." },
     { title: "Undo a number machine", builds: "Two-step machines and stories, undone last step first.", traps: "undoing in the wrong order; undoing only one step." },
     { title: "Two unknowns", builds: "Sum and difference; three things weighed in pairs.", traps: "halving the total; giving the smaller number; adding the pairs and stopping." },
-    { title: "Long chains", builds: "Three-step stories and chains of differences worked back from the end.", traps: "undoing in the wrong order; missing one step; adding a difference that should be taken away." }] },
+    { title: "Long chains", builds: "Three-step stories and chains of differences worked back from the end; and letter-value puzzles from word scores: start with the word that can only be made one way (every letter is at least 1), then use each value in the next word.", traps: "undoing in the wrong order; missing one step; adding a difference that should be taken away; counting a repeated letter once; giving another word's score." }] },
 
 { id: "shape", subject: "maths", name: "Shape, area and space", icon: "▱", cat: "Area, perimeter & 3D",
   ideas: ["Perimeter is the distance around; area is the space inside (count squares).",
@@ -561,7 +562,7 @@ const TRACKS = [
   rungs: [
     { title: "Perimeter with missing sides", builds: "L-shapes and steps: find each missing side from the opposite sides, then go all the way round.", traps: "adding only the labelled sides; finding the area instead." },
     { title: "Area of joined shapes", builds: "Splitting a shape into rectangles, and telling area and perimeter apart.", traps: "adding the perimeter; counting the overlap twice; multiplying the wrong pair of sides." },
-    { title: "Counting cubes", builds: "Models given as a plan with heights: how many cubes, and how many more to make a box.", traps: "counting only the top layer; counting the plan squares instead of cubes." },
+    { title: "Counting cubes", builds: "Models given as a plan with heights: how many cubes, and how many more to make a box; and how many centimetre cubes fill a box folded from a sheet with a square cut from each corner.", traps: "counting only the top layer; counting the plan squares instead of cubes; taking the corner off only one end of a side; forgetting the box's height." },
     { title: "Posts and paths", builds: "Fence posts round a shape and distances walked round it several times.", traps: "adding an extra post at each corner; counting the start twice." }] },
 
 /* ======================= THINKING SKILLS ======================= */
@@ -674,12 +675,14 @@ const TRACKS = [
     { ref: "PT2 Thinking Q4", what: "the side view of a block piece", rungs: [4] },
     { ref: "PT2 Thinking Q22", what: "a plan view from a side view", rungs: [4] },
     { ref: "PT1 Thinking Q28", what: "a floor plan from a view", rungs: [4] },
-    { ref: "PT2 Maths Q19", what: "which arrow gives this view", rungs: [4] }],
+    { ref: "PT2 Maths Q19", what: "which arrow gives this view", rungs: [4] },
+    { ref: "PT2 Maths Q28", what: "facing directions round a square", rungs: [3] },
+    { ref: "PT3 Thinking Q4", what: "pieces that pair up into the layers of a cube", rungs: [4] }],
   rungs: [
     { title: "Quarter turns", builds: "Turning a shape a quarter turn and seeing the result, by following one marked square.", traps: "turning the wrong way; flipping instead of turning; a half turn." },
     { title: "Turned or flipped?", builds: "Picking the one tile that is a mirror image among turned copies.", traps: "a turned copy that looks different at first sight." },
-    { title: "Nets of a cube", builds: "Which face ends up opposite another when a net is folded.", traps: "a face next to it in the net; a face that touches at a corner." },
-    { title: "Views of a model", builds: "From a plan with stack heights, picking the view from the front or side.", traps: "the view from the other side; the view from the back (mirror); the top view." }] },
+    { title: "Nets and compass corners", builds: "Which face ends up opposite another when a net is folded; and people at the corners of a square facing each other: a diagonal direction points to the opposite corner, north/south/east/west to the next corner along.", traps: "a face next to it in the net; a face that touches at a corner; turning round (the other person's direction); mixing up east and west." },
+    { title: "Views and pieces", builds: "From a plan with stack heights, picking the view from the front or side; and which pairs of pieces (one cube thick) fit together into the 3 by 3 layers of a cube.", traps: "the view from the other side; the view from the back (mirror); the top view; pairing pieces just because their cubes add to 9." }] },
 
 /* ======================= READING ======================= */
 { id: "word", subject: "reading", name: "The right word", icon: "Aa", cat: "Vocabulary & idioms",
@@ -1156,6 +1159,84 @@ gen("m-shape-4", "shape", 4, R => {
   return { form: "laps", stem: `<p>A path goes round a rectangle that is ${a} m long and ${b} m wide. ${R.pick(BOYS)} starts at a corner and walks along one of the ${a} m sides first. He walks right round the rectangle ${laps} times, then along ${extra} more side${extra > 1 ? "s" : ""}, always in the same direction.</p><p>How far does he walk?</p>`, ...o, data: { form: "laps", a, b, laps, extra },
     explain: ex("shape", `<p>One lap: ${a} + ${b} + ${a} + ${b} = ${P} m. ${laps} laps: ${laps} × ${P} = ${laps * P} m. Then ${extra} more side${extra > 1 ? "s" : ""} starting with a ${a} m side: ${[a, b, a, b].slice(0, extra).join(" + ")} = ${sides} m. Total <b>${ans} m</b>.</p>`, o) };
 });
+
+/* ---------- David, Nov 2026 (Silver Cliffs): skills from sample questions he shared, all new questions ---------- */
+/* a box folded from a flat sheet with a square cut from each corner: how many centimetre cubes fill it (PT2 Maths Q34's skill) */
+gen("m-shape-3b", "shape", 3, R => {
+  const c = R.int(1, 4), L = R.int(2 * c + 3, 2 * c + 9), W = R.int(2 * c + 2, Math.min(L - 1, 2 * c + 6));
+  if (L === 12 && W === 8 && c === 3) return null;
+  const l = L - 2 * c, w = W - 2 * c, form = c % 2 === 0 && R.chance(0.35) ? "half" : "fill";
+  const ctx = R.pick([["a sheet of card", "an open box"], ["a sheet of thin tin", "a tray with no lid"], ["a piece of cardboard", "a seed tray with no lid"], ["a stiff sheet of paper", "an open sweets box"]]), who = R.pick(NAMES);
+  const vol = l * w * c, ans = form === "half" ? vol / 2 : vol;
+  /* the picture: the sheet with dashed corner squares, an arrow, and the folded box (not to scale) */
+  const sx = 150, sy = 96, cs = 22;
+  let g = `<rect x="20" y="30" width="${sx}" height="${sy}" fill="#f3f0e6" stroke="${INK}" stroke-width="2"/>`;
+  for (const [x, y] of [[20, 30], [20 + sx - cs, 30], [20, 30 + sy - cs], [20 + sx - cs, 30 + sy - cs]]) g += `<rect x="${x}" y="${y}" width="${cs}" height="${cs}" fill="#fff" stroke="${INK}" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+  g += T(20 + sx / 2, 22, `${L} cm`, 'text-anchor="middle"') + T(178, 30 + sy / 2 + 5, `${W} cm`) + T(20 + cs / 2, 30 + cs / 2 + 5, `${c}`, 'text-anchor="middle" font-size="12"');
+  g += `<path d="M232 78 h40" stroke="${INK}" stroke-width="2"/><path d="M272 78 l-9 -5 v10z" fill="${INK}"/>`;
+  g += `<path d="M300 60 l30 -22 h90 l-30 22 z" fill="#fff" stroke="${INK}" stroke-width="2"/><path d="M300 60 v50 h90 v-50" fill="#e6e1d3" stroke="${INK}" stroke-width="2"/><path d="M390 110 l30 -22 v-50" fill="#d6cfbd" stroke="${INK}" stroke-width="2"/>`;
+  g += T(230, 146, "(not to scale)", 'font-size="12" fill="#666"');
+  const pic = svg(440, 156, g, `${ctx[0]} ${L} cm by ${W} cm with a ${c} cm square cut from each corner, folded into ${ctx[1]}`);
+  const o = opts(R, ans, [[(L - c) * (W - c) * c / (form === "half" ? 2 : 1), "took the corner square off each side only once; it is cut from BOTH ends"], [L * W * c / (form === "half" ? 2 : 1), "used the whole sheet for the bottom, without taking the corners off"],
+    [l * w, "found the bottom of the box only (one layer); forgot how tall it is"], [form === "half" ? vol : L * W - 4 * c * c, form === "half" ? "filled the whole box, not half of it" : "found the card left after cutting: that is an area, not how much the box holds"], [L * W, "used the area of the sheet"]]);
+  const stem = `<p>${who} has ${ctx[0]} ${L} cm long and ${W} cm wide. A ${c} cm by ${c} cm square is cut from each corner, and the sides are folded up to make ${ctx[1]}.</p>${pic}<p>${who} fills it with centimetre cubes (each 1 cm by 1 cm by 1 cm)${form === "half" ? ", but only up to <b>half</b> of its height" : ""}.</p><p>How many centimetre cubes ${form === "half" ? "are used" : "does it take to fill it completely"}?</p>`;
+  return { form, stem, ...o, data: { L, W, c, form },
+    explain: ex("shape", `<p>Cutting a ${c} cm square from both ends of each side: the bottom is ${L} − ${c} − ${c} = ${l} cm long and ${W} − ${c} − ${c} = ${w} cm wide. The sides fold up, so the box is ${c} cm tall.</p><p>One layer of cubes on the bottom: ${l} × ${w} = ${l * w}. There are ${c} layers: ${l * w} × ${c} = ${vol} cubes.${form === "half" ? ` Half the height is ${c / 2} layer${c / 2 > 1 ? "s" : ""}: ${l * w} × ${c / 2} = <b>${ans}</b>.` : ` So <b>${vol}</b> cubes fill it.`}</p>`, o) };
+});
+/* letter values from word scores: every letter is worth a whole number of at least 1 (PT3 Thinking Q13's skill).
+   A puzzle is only used if it can be solved one word at a time, each step having just one possibility. */
+const WORDSETS = [
+  ["SEE", "TEE", "SEA", "TEA", "EAT", "SAT", "RAT", "ART", "STAR", "RATE", "SEAT", "EASE", "TREE", "TEASE", "STARE", "TEAR", "EAR", "TART", "TREAT", "TASTE", "STATE", "RARE"],
+  ["POOL", "LOOP", "POLE", "SOLE", "LOSE", "SLOPE", "POSE", "PEEL", "SEEP", "LOOSE", "SPOOL", "SLEEP", "PEOPLE", "ELOPE", "POLO", "SOLO", "LESS", "LOSS", "SELL", "SPELL", "PEP", "POP"],
+  ["MAN", "MEAN", "NAME", "MADE", "AMEN", "DEAN", "MANE", "NEED", "DEED", "ADD", "DAD", "MAD", "MEND", "MEN", "DEN", "END", "AND", "AMEND", "NAMED", "ADDED", "DEMAND", "NANNA"],
+  ["BOAT", "BOOT", "BOOST", "OATS", "STAB", "BASS", "BOSS", "TOSS", "SOB", "BAT", "TAB", "SAT", "BATS", "BOATS", "BOOTS", "TOAST", "STOAT", "OBOE", "TOOT", "ABBOT"],
+  ["RING", "SING", "GRIN", "RINGS", "GRINS", "SIGN", "SIGNS", "INN", "SIR", "RIGS", "IRIS"],
+  ["LIME", "SLIME", "MILE", "SMILE", "MILES", "SEEM", "ISLE", "LIES", "MESS", "MILL", "SILL", "ILL", "SELL", "EEL", "SEE", "MISS", "SLIM", "SEEMS", "SMELL", "MISSILE"]];
+const wordScore = (w, v) => [...w].reduce((a, ch) => a + v[ch], 0);
+/* one step: a clue word whose unknown letters can only take one set of values (each at least 1) */
+function wordStep(word, score, known) {
+  const unk = [...new Set([...word].filter(ch => known[ch] === undefined))];
+  if (!unk.length) return null;
+  const rest = score - [...word].reduce((a, ch) => a + (known[ch] || 0), 0), cnt = unk.map(ch => [...word].filter(x => x === ch).length);
+  const sols = []; const rec = (i, left, vals) => { if (sols.length > 1) return; if (i === unk.length) { if (left === 0) sols.push(vals.slice()); return; } for (let v = 1; v * cnt[i] <= left; v++) { vals.push(v); rec(i + 1, left - v * cnt[i], vals); vals.pop(); } };
+  rec(0, rest, []);
+  return sols.length === 1 ? { unk, vals: sols[0], rest } : null;
+}
+gen("m-back-4b", "back", 4, R => {
+  let set, v, target, shown, steps;
+  for (let tries = 0; tries < 120 && !shown; tries++) {
+    set = R.pick(WORDSETS); const letters = [...new Set(set.join(""))]; v = {};
+    letters.forEach(ch => { v[ch] = R.pick([1, 1, 2, 2, 3, 3, 4]); });
+    target = R.pick(set.filter(w => w.length >= 4));
+    const pool = R.shuffle(set.filter(w => w !== target && w.length <= 5));
+    /* add clue words until the target can be worked out one word at a time */
+    const clues = [], known = {}; steps = [];
+    const solve = () => { let moved = true; while (moved && [...target].some(ch => known[ch] === undefined)) { moved = false; for (const [w, sc] of clues) { const st = wordStep(w, sc, known); if (st) { st.unk.forEach((ch, i) => { known[ch] = st.vals[i]; }); steps.push([w, sc, st]); moved = true; } } } };
+    for (const w of pool) { if (clues.length >= 6 || [...target].every(ch => known[ch] !== undefined)) break; if (![...w].some(ch => target.includes(ch) || clues.some(c => c[0].includes(ch)))) continue; clues.push([w, wordScore(w, v)]); solve(); }
+    if ([...target].some(ch => known[ch] === undefined) || steps.length < 3) continue;
+    /* keep only the clue words the working uses, in the order given */
+    const used = new Set(steps.map(s => s[0])), keep = clues.filter(c => used.has(c[0]));
+    if (keep.length < 3 || keep.length > 5) continue;
+    shown = keep;
+  }
+  if (!shown) return null;
+  const ans = wordScore(target, v);
+  /* traps: another word's score; a repeated letter counted once; letting a letter be 0 */
+  const share = shown.slice().sort((a, b) => [...new Set(b[0])].filter(ch => target.includes(ch)).length - [...new Set(a[0])].filter(ch => target.includes(ch)).length)[0];
+  const once = [...new Set(target)].reduce((a, ch) => a + v[ch], 0);
+  const wrongs = [];
+  if (once !== ans) wrongs.push([once, "counted the repeated letter only once"]);
+  if (share[1] !== ans) wrongs.push([share[1], `gave the score of ${share[0]}, which only shares some letters`]);
+  wrongs.push([ans + 1, "a slip when adding the letter values"], [ans - 1, "used a wrong value for one letter"]);
+  const o = opts(R, ans, wrongs);
+  const subst = (w, kn) => [...w].map(ch => kn[ch] !== undefined ? kn[ch] : ch).join(" + ");
+  const kn = {}; let work = "";
+  for (const [w, sc, st] of steps) { work += `<li>${w} scores ${sc}: ${subst(w, kn)} = ${sc}${st.unk.length > 1 || [...w].filter(ch => ch === st.unk[0]).length > 1 ? " and every letter is at least 1" : ""}, so ${st.unk.map((ch, i) => `${ch} = ${st.vals[i]}`).join(" and ")}.</li>`; st.unk.forEach((ch, i) => { kn[ch] = st.vals[i]; }); }
+  const ctx = R.pick(["a word game", "a spelling game", "a board game with letter tiles", "a code club puzzle"]);
+  return { form: "word scores", stem: `<p>In ${ctx}, every letter has a value. Each value is a whole number, and no letter is worth less than 1. A word scores the total of its letters' values.</p><div class="box">${shown.map(c => `${c[0]} scores ${c[1]}.`).join("<br>")}</div><p>What does <b>${target}</b> score?</p>`, ...o,
+    data: { clues: shown, target },
+    explain: `<p class="method"><b>Method:</b> Every letter is worth at least 1. Find the word that can only be made <b>one way</b>, then put each value you find into the next word.</p><ol>${work}</ol><p>${target} = ${[...target].map(ch => kn[ch]).join(" + ")} = <b>${ans}</b>.</p>${whyNot(o)}` };
+});
 })();
 
 /* ---------------------------------------------------------------
@@ -1372,6 +1453,116 @@ gen("t-space-4", "space", 4, R => {
   g += T(30 + 1.5 * s, 3 * s + 34, "FRONT ↑", 'text-anchor="middle" font-weight="700"');
   return { form: "front view", visual: true, stem: `<p>This plan shows stacks of cubes seen from above. Each number is how many cubes are in that stack (a blank square has none).</p>${svg(60 + 3 * s, 3 * s + 44, g, "a plan of stacks of cubes")}<p>Which picture shows the model seen from the <b>front</b>?</p>`, ...o, data: { h },
     explain: ex("space", `<p>From the front you see each column (left, middle, right) as one stack: the TALLEST stack in that column hides the ones behind it. Left column: ${[0, 1, 2].map(r => at(r, 0)).join(", ")} → ${front[0]}. Middle: ${[0, 1, 2].map(r => at(r, 1)).join(", ")} → ${front[1]}. Right: ${[0, 1, 2].map(r => at(r, 2)).join(", ")} → ${front[2]}. So the view is ${front.join(", ")} cubes tall.</p>`, o) };
+});
+
+/* ---------- David, Nov 2026 (Silver Cliffs): skills from sample questions he shared, all new questions ---------- */
+/* people at the corners of a square, each facing someone: compass directions (PT2 Maths Q28's skill) */
+const CORNER = { NW: [-1, 1], NE: [1, 1], SW: [-1, -1], SE: [1, -1] };
+const DIRS = { "north": [0, 1], "north-east": [1, 1], "east": [1, 0], "south-east": [1, -1], "south": [0, -1], "south-west": [-1, -1], "west": [-1, 0], "north-west": [-1, 1] };
+const dirOf = (a, b) => { const dx = Math.sign(CORNER[b][0] - CORNER[a][0]), dy = Math.sign(CORNER[b][1] - CORNER[a][1]); return Object.keys(DIRS).find(k => DIRS[k][0] === dx && DIRS[k][1] === dy); };
+const CNAME = { NW: "north-west", NE: "north-east", SW: "south-west", SE: "south-east" };
+const sqPerms = a => a.length <= 1 ? [a] : a.flatMap((x, i) => sqPerms([...a.slice(0, i), ...a.slice(i + 1)]).map(p => [x, ...p]));
+gen("t-space-3b", "space", 3, R => {
+  const ppl = R.shuffle(NAMES).slice(0, 4), cs = Object.keys(CORNER), truth = {}; R.shuffle(cs).forEach((c, i) => { truth[ppl[i]] = c; });
+  const form = R.chance(0.6) ? "facing" : "corner", rot = R.chance(0.3);
+  const [z, w] = R.shuffle(ppl).slice(0, 2);                                   /* the asked one: z looks at w */
+  const pairs = []; for (const a of ppl) for (const b of ppl) if (a !== b && !(a === z && b === w) && !(a === w && b === z)) pairs.push([a, b]);
+  const fits = clues => sqPerms(cs).map(p => Object.fromEntries(ppl.map((n, i) => [n, p[i]]))).filter(as => clues.every(([a, b, d]) => dirOf(as[a], as[b]) === d));
+  const clues = []; let sols;
+  for (const [a, b] of R.shuffle(pairs)) {
+    if (clues.some(c => c[0] === a)) continue;                                  /* one clue per person, as in a story */
+    clues.push([a, b, dirOf(truth[a], truth[b])]); sols = fits(clues);
+    const asked = form === "facing" ? new Set(sols.map(s => dirOf(s[z], s[w]))) : new Set(sols.map(s => s[z]));
+    if (asked.size === 1) break;
+  }
+  const askedSet = form === "facing" ? new Set(sols.map(s => dirOf(s[z], s[w]))) : new Set(sols.map(s => s[z]));
+  if (askedSet.size !== 1 || clues.length < 2 || clues.length > 3) return null;
+  const ans = form === "facing" ? dirOf(truth[z], truth[w]) : CNAME[truth[z]];
+  const opp = d => Object.keys(DIRS).find(k => DIRS[k][0] === -DIRS[d][0] && DIRS[k][1] === -DIRS[d][1]);
+  const flipEW = d => Object.keys(DIRS).find(k => DIRS[k][0] === -DIRS[d][0] && DIRS[k][1] === DIRS[d][1]);
+  const flipNS = d => Object.keys(DIRS).find(k => DIRS[k][0] === DIRS[d][0] && DIRS[k][1] === -DIRS[d][1]);
+  const wrongs = [[opp(ans), form === "facing" ? `the way ${w} would face to look at ${z}: turned round` : "the opposite corner: every direction turned round"],
+    [flipEW(ans), "east and west mixed up"], [flipNS(ans), "north and south mixed up"]];
+  if (form === "facing") wrongs.push(...Object.keys(DIRS).filter(d => d !== ans && Math.abs(DIRS[d][0] - DIRS[ans][0]) + Math.abs(DIRS[d][1] - DIRS[ans][1]) === 1).map(d => [d, "one step round from the right direction"]));
+  const seen = new Set([ans]), ws = wrongs.filter(([d]) => d && !seen.has(d) && seen.add(d)).slice(0, 3);
+  if (ws.length < 3) return null;
+  const o = shuffleOpts(R, ans, ws);
+  /* the picture: the square, a marker at each corner, and the north arrow (sometimes north is to the right) */
+  const place = R.pick([["a square paddling pool", "flag"], ["a square garden bed", "stepping stone"], ["a square stage", "spotlight circle"], ["a square fountain", "lamp post"]]);
+  let g = `<rect x="40" y="20" width="150" height="150" fill="#f4f7fb" stroke="${INK}" stroke-width="2"/>`;
+  for (const [x, y] of [[40, 20], [190, 20], [40, 170], [190, 170]]) g += `<circle cx="${x}" cy="${y}" r="13" fill="#fff" stroke="${INK}" stroke-width="2" stroke-dasharray="4 3"/>`;
+  g += rot ? `<path d="M232 95 h46" stroke="${INK}" stroke-width="2.5"/><path d="M286 95 l-11 -6 v12z" fill="${INK}"/>${T(292, 100, "N", 'font-weight="700"')}`
+           : `<path d="M260 130 v-60" stroke="${INK}" stroke-width="2.5"/><path d="M260 60 l-6 11 h12z" fill="${INK}"/>${T(260, 52, "N", 'text-anchor="middle" font-weight="700"')}`;
+  const pic = svg(310, 192, g, `${place[0]} with a ${place[1]} at each corner and an arrow showing north${rot ? " pointing to the right" : ""}`);
+  const say = ([a, b, d]) => `${a} is facing ${d} and looking at ${b}.`;
+  return { form, stem: `<p>This is ${place[0]}, seen from above, with a ${place[1]} at each corner. The arrow shows north${rot ? " (on this picture north is to the <b>right</b>)" : ""}.</p>${pic}<p>${ppl.join(", ").replace(/, ([^,]*)$/, " and $1")} each stand at a different corner.</p><div class="box">${clues.map(say).join("<br>")}${form === "facing" ? `<br>${z} is looking at ${w}.` : ""}</div><p>${form === "facing" ? `Which way is ${z} facing?` : `Which corner is ${z} at?`}</p>`, ...o,
+    data: { form, ppl, clues, z, w },
+    explain: ex("space", `<p>Follow one clue at a time. A diagonal direction (like north-east) means the person looked at is in the <b>opposite</b> corner; north, south, east or west means the next corner along a side.</p><p>${clues.map(([a, b, d]) => `${a} looks ${d} at ${b}, so ${b} is ${d} of ${a}`).join(". ")}. That puts ${ppl.map(n => `${n} at the ${CNAME[truth[n]]} corner`).join(", ")}.</p><p>${form === "facing" ? `From the ${CNAME[truth[z]]} corner, ${w} (at the ${CNAME[truth[w]]} corner) is to the <b>${ans}</b>, so that is the way ${z} faces.` : `So ${z} is at the <b>${ans}</b> corner.`}</p>`, o) };
+});
+/* pieces one cube thick that pair up to make the 3 by 3 layers of a cube (PT3 Thinking Q4's skill).
+   Pieces may be turned round but not turned over; the pairing must be the only one that works even if they could be turned over. */
+const P3 = (() => {
+  const key = cs => { const r0 = Math.min(...cs.map(c => c[0])), c0 = Math.min(...cs.map(c => c[1])); return cs.map(([r, c]) => [r - r0, c - c0]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x.join(",")).join(";"); };
+  const rot = cs => cs.map(([r, c]) => [c, -r]), flip = cs => cs.map(([r, c]) => [r, -c]);
+  const orients = (cs, turnOver) => { const out = []; let a = cs; for (let i = 0; i < 4; i++) { out.push(a); if (turnOver) out.push(flip(a)); a = rot(a); } return out; };
+  const shapeKey = cs => orients(cs, true).map(key).sort()[0];
+  const canon = cs => { const r0 = Math.min(...cs.map(c => c[0])), c0 = Math.min(...cs.map(c => c[1])); return cs.map(([r, c]) => [r - r0, c - c0]); };
+  /* can a and b (each turned, maybe turned over) fill a 3 by 3 square exactly? */
+  function pairFits(a, b, turnOver) {
+    for (const A of orients(a, turnOver)) { const ca = canon(A); const ha = Math.max(...ca.map(c => c[0])), wa = Math.max(...ca.map(c => c[1]));
+      for (let dr = 0; dr + ha < 3; dr++) for (let dc = 0; dc + wa < 3; dc++) {
+        const used = new Set(ca.map(([r, c]) => (r + dr) * 3 + c + dc)), rest = [...Array(9).keys()].filter(i => !used.has(i)).map(i => [Math.floor(i / 3), i % 3]);
+        if (rest.length === b.length && orients(b, turnOver).some(B => key(B) === key(rest))) return true; } }
+    return false;
+  }
+  const connected = cells => { const set = new Set(cells.map(c => c.join(","))), seen = new Set([cells[0].join(",")]), st = [cells[0]];
+    while (st.length) { const [r, c] = st.pop(); for (const [a, b] of [[r + 1, c], [r - 1, c], [r, c + 1], [r, c - 1]]) { const k = a + "," + b; if (set.has(k) && !seen.has(k)) { seen.add(k); st.push([a, b]); } } } return seen.size === cells.length; };
+  const matchings = n => { const out = []; const rec = (left, cur) => { if (!left.length) { out.push(cur); return; } const [a, ...rest] = left; rest.forEach((b, i) => rec(rest.filter((_, j) => j !== i), [...cur, [a, b]])); }; rec([...Array(n).keys()], []); return out; };
+  return { key, rot, shapeKey, pairFits, connected, matchings, canon };
+})();
+gen("t-space-4b", "space", 4, R => {
+  const all = [...Array(9).keys()].map(i => [Math.floor(i / 3), i % 3]), layers = [];
+  for (let L = 0; L < 3; L++) {
+    let piece = null;
+    for (let t = 0; t < 40 && !piece; t++) {
+      const k = R.int(3, 6), start = R.pick(all), cells = [start];
+      while (cells.length < k) { const nb = all.filter(([r, c]) => !cells.some(x => x[0] === r && x[1] === c) && cells.some(([a, b]) => Math.abs(a - r) + Math.abs(b - c) === 1)); cells.push(R.pick(nb)); }
+      const rest = all.filter(([r, c]) => !cells.some(x => x[0] === r && x[1] === c));
+      if (P3.connected(rest) && Math.max(...rest.map(c => c[0])) - Math.min(...rest.map(c => c[0])) + Math.max(...rest.map(c => c[1])) - Math.min(...rest.map(c => c[1])) > 1) piece = [cells, rest];
+    }
+    if (!piece) return null; layers.push(piece);
+  }
+  const pieces = layers.flat();
+  if (new Set(pieces.map(P3.shapeKey)).size !== 6) return null;                /* six different shapes */
+  /* show them in a random order, each turned round a random number of quarter turns */
+  const order = R.shuffle([0, 1, 2, 3, 4, 5]), shown = order.map(i => { let cs = pieces[i]; for (let k = R.int(0, 3); k > 0; k--) cs = P3.rot(cs); return P3.canon(cs); });
+  const truePairs = [0, 1, 2].map(L => [order.indexOf(2 * L), order.indexOf(2 * L + 1)].sort());
+  const good = P3.matchings(6).filter(m => m.every(([a, b]) => P3.pairFits(shown[a], shown[b], true)));
+  if (good.length !== 1) return null;
+  const fmt = m => m.map(p => p.slice().sort()).sort((a, b) => a[0] - b[0]).map(([a, b]) => `${a + 1} and ${b + 1}`).join("; ");
+  const ans = fmt(truePairs);
+  const others = P3.matchings(6).filter(m => fmt(m) !== ans);
+  const nine = m => m.every(([a, b]) => shown[a].length + shown[b].length === 9), oneRight = m => m.filter(([a, b]) => P3.pairFits(shown[a], shown[b], true)).length;
+  const ranked = R.shuffle(others).sort((a, b) => (nine(b) * 2 + oneRight(b)) - (nine(a) * 2 + oneRight(a))).slice(0, 3);
+  const o = shuffleOpts(R, ans, ranked.map(m => [fmt(m), nine(m) ? "each pair has 9 cubes, but the shapes don't fit together into a square" : `pieces ${m.filter(([a, b]) => !P3.pairFits(shown[a], shown[b], true)).map(([a, b]) => `${a + 1} and ${b + 1}`)[0]} can't make a 3 by 3 square`]));
+  /* the picture: each piece drawn as cubes one layer thick (our own simple drawing) */
+  const u = 19, iso = (r, c) => [(c - r) * u * 0.87, (c + r) * u * 0.5];
+  let g = "";
+  shown.forEach((cs, i) => {
+    const ox = 78 + (i % 3) * 150, oy = 26 + Math.floor(i / 3) * 118;
+    g += `<g data-cells="${cs.map(c => c.join(",")).join(";")}">`;
+    for (const [r, c] of cs.slice().sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]))) {
+      const [x, y] = iso(r, c), X = ox + x, Y = oy + y, h = u * 0.87, d = u * 0.5, depth = 13;
+      g += `<path d="M${X} ${Y} l${h} ${d} l${-h} ${d} l${-h} ${-d}z" fill="#f1e2c6" stroke="${INK}" stroke-width="1.3"/>`;
+      g += `<path d="M${X - h} ${Y + d} l${h} ${d} v${depth} l${-h} ${-d}z" fill="#d9bf8f" stroke="${INK}" stroke-width="1.3"/>`;
+      g += `<path d="M${X} ${Y + 2 * d} l${h} ${-d} v${depth} l${-h} ${d}z" fill="#bf9f68" stroke="${INK}" stroke-width="1.3"/>`;
+    }
+    g += `</g>` + T(ox, oy + 104, i + 1, 'text-anchor="middle" font-weight="700" font-size="16"');
+  });
+  const pic = svg(456, 248, g, "six wooden pieces, each one cube thick, numbered 1 to 6");
+  return { form: "layers", visual: false, stem: `<p>A wooden puzzle makes a cube 3 cubes long, 3 wide and 3 high. It has six pieces, each one cube thick. Two pieces fit together to make each 3 by 3 layer of the cube. The pieces can be turned round, but not turned over.</p>${pic}<p>Which pieces go together to make the three layers?</p>`, ...o,
+    data: { pieces: shown },
+    explain: ex("space", `<p>A layer is 9 cubes, so two pieces that go together must have 9 cubes between them. Count the cubes: ${shown.map((cs, i) => `piece ${i + 1} has ${cs.length}`).join(", ")}. Then check the shapes: picture one piece in the corner of a 3 by 3 square and see if the other fills exactly the gap that is left (turning it round if you need to).</p><p>Only <b>${ans}</b> work: each pair makes a full 3 by 3 layer.</p>`, o) };
 });
 })();
 
@@ -2179,7 +2370,21 @@ const PF = (() => {
         for (let k = 0; k < 3; k++) { const g = int(2, maxGap); for (let i = 0; i < g; i++) air(x + i); ents.push({ t: "coin", x: (x + 1) * TS + 4, y: (gh - 3) * TS }); x += g; const h = Math.max(8, Math.min(14, gh + int(-1, 1))); gh = h; for (let i = 0; i < 2; i++) ground(x + i, gh); x += 2; }
         flat(2);
       } else if (name === "boulders") { flat(int(7, 9)); ents.push({ t: "boulder", x: (x - 1) * TS, y: (gh - 1) * TS - 2, x0: (x - 1) * TS, y0: (gh - 1) * TS - 2 }); }
-      else if (name === "tiers") {                /* a choice: the high road (blocks, bullets) or the low road (bots) */
+      else if (name === "skyway") {               /* from world 2 (David, Nov 2026: "more using of moving platforms above the ground"): a wide pit crossed on two moving platforms, the second one higher */
+        const g = int(10, 11 + (w >= 3 ? 1 : 0)), up = gh - 1, hi = gh - 3, v = 0.6 + 0.1 * w;
+        for (let i = 0; i < g; i++) air(x + i);
+        ents.push({ t: "mover", x: x * TS, y: up * TS, wd: 3 * TS, x0: x * TS, x1: (x + 2) * TS, v }, { t: "mover", x: (x + g - 3) * TS, y: hi * TS, wd: 3 * TS, x0: (x + 4) * TS, x1: (x + g - 3) * TS, v: -v });
+        for (let i = 0; i <= 4; i++) reachCells.push([x + i, up]); for (let i = 4; i < g; i++) reachCells.push([x + i, hi]);
+        for (let i = 5; i < g - 1; i += 2) ents.push({ t: i === g - 2 || i === g - 3 ? "ammo" : "coin", x: (x + i) * TS + 4, y: (hi - 2) * TS });
+        if (w >= 3) ents.push({ t: "drone", x: (x + Math.floor(g / 2)) * TS, y: (hi - 4) * TS, y0: (hi - 4) * TS });
+        x += g; flat(int(3, 4));
+      } else if (name === "highway") {            /* a moving platform high over a stretch of bots, with gold bullets up top (the low road is the bots) */
+        const x0 = x, n = 12; flat(n, { walker: true }); ents.push({ t: "hopper", x: (x0 + 8) * TS, y: gh * TS - 10, y0: gh * TS - 10 });
+        map[gh - 2][x0 + 1] = 2;
+        ents.push({ t: "mover", x: (x0 + 2) * TS, y: (gh - 4) * TS, wd: 3 * TS, x0: (x0 + 2) * TS, x1: (x0 + n - 4) * TS, v: 0.6 + 0.1 * w });
+        for (let i = 3; i <= n - 3; i += 3) ents.push({ t: i === 6 ? "ammo" : "coin", x: (x0 + i) * TS + 4, y: (gh - 6) * TS });
+        flat(2);
+      } else if (name === "tiers") {                /* a choice: the high road (blocks, bullets) or the low road (bots) */
         const x0 = x; flat(11, { walker: true });
         map[gh - 2][x0 + 1] = 2; for (let i = 3; i <= 9; i++) map[gh - 4][x0 + i] = 2;
         for (let i = 4; i <= 8; i += 2) ents.push({ t: i === 6 ? "ammo" : "coin", x: (x0 + i) * TS + 4, y: (gh - 6) * TS });
@@ -2189,7 +2394,7 @@ const PF = (() => {
     flat(6);
     ents.push({ t: "check", x: 2 * TS, y: gh * TS });
     /* the opening challenge: every stage starts with a moving platform and a crumbling bridge (boss runs too) */
-    piece("mover"); piece("crumble"); piece(B.pieces[0]);          /* … and straight away, this place's own hazard */
+    piece(w >= 2 ? "skyway" : "mover"); piece("crumble"); piece(B.pieces[0]);          /* … and straight away, this place's own hazard */
     let chests = 0, sinceCheck = 0, nests = 0, wantNests = L.boss ? 0 : w <= 2 ? 2 : 3, sinceNest = 0;
     while (x < len - 14) {
       const k = r();
@@ -2198,10 +2403,11 @@ const PF = (() => {
         ents.push({ t: "sign", x: (x - 5) * TS, y: gh * TS, nest: nests }); ents.push({ t: "ammo", x: (x - 2) * TS + 4, y: (gh - 4) * TS }); flat(3); ents.push({ t: "nest", x: (x) * TS, y: gh * TS, id: nests }); flat(4); ground(x, gh); for (let y = 0; y < gh; y++) map[y][x] = 4; ents.push({ t: "gate", x: x * TS, y: gh * TS, col: x, nest: nests }); x++; flat(3); nests++; sinceNest = 0; sinceCheck += 8; continue;
       }
       if (!L.boss && chests < 2 && x >= Math.round(len * (chests ? 0.68 : 0.3))) { flat(2); ents.push({ t: "chest", x: x * TS + 2, y: gh * TS - 12 }); flat(4); chests++; continue; }
-      if (k < 0.06) flat(int(4, 6), { walker: r() < walkerP, coins: r() < 0.5 });
+      if (k < 0.06) { if (w >= 2 && r() < 0.6) piece("highway"); else flat(int(4, 6), { walker: r() < walkerP, coins: r() < 0.5 }); }
       else if (k < 0.18) {                                            /* a gap with coins over it */
         const g = int(2, maxGap); for (let i = 0; i < g; i++) air(x + i);
         for (let i = 0; i < g; i++) ents.push({ t: i === Math.floor(g / 2) ? "ammo" : "coin", x: (x + i) * TS + 4, y: (gh - 3) * TS });   /* a bullet at the top of the jump */
+        if (w >= 2 && r() < 0.5) ents.push({ t: "drone", x: (x + Math.floor(g / 2)) * TS - 2, y: (gh - 6) * TS, y0: (gh - 6) * TS });     /* from world 2 a drone patrols over the gap: time the jump */
         x += g; flat(int(3, 5));
       } else if (k < 0.26) {                                          /* a step up or down */
         const d = int(1, maxStep) * (r() < 0.5 ? -1 : 1); gh = Math.max(8, Math.min(14, gh + d)); flat(int(4, 6), { walker: r() < walkerP * 0.6 });
@@ -2214,6 +2420,7 @@ const PF = (() => {
           ents.push({ t: p === n - 1 ? "ammo" : "coin", x: (px + 1) * TS + 4, y: (h - 2) * TS + 4 });
           px += wid; const g = int(1, 2); for (let i = 0; i < g; i++) air(px++);
         }
+        if (w >= 2 && r() < 0.45) ents.push({ t: "swooper", x: (x + 2) * TS, y: (top - 7) * TS, y0: (top - 7) * TS, x0: (x + 2) * TS });
         x = px; flat(int(3, 5));
       } else if (k < 0.43) {                                         /* spikes on the ground */
         flat(2); const s = int(1, w === 1 ? 2 : 3); for (let i = 0; i < s; i++) { ground(x + i, gh); map[gh - 1][x + i] = 3; } x += s; flat(int(3, 4));
@@ -2233,10 +2440,10 @@ const PF = (() => {
       } else if (k < 0.66) { flat(int(6, 8), { walker: true, coins: true }); ents.push({ t: "ammo", x: (x - 4) * TS + 4, y: (gh - 3) * TS }); if (w >= 2) foe(x - 2);
         ents.push({ t: "ammo", high: true, x: (x - 6) * TS + 4, y: (gh - 6) * TS });             /* only a double jump reaches this one */ }
       else if (k < 0.70) piece(B.pieces[int(0, B.pieces.length - 1)]);   /* this place's own hazards come often */
-      else if (k < 0.76) piece("mover");
+      else if (k < 0.76) piece(w >= 2 && r() < 0.7 ? (r() < 0.55 ? "skyway" : "highway") : "mover");
       else if (k < 0.82) piece("crumble");
       else if (k < 0.88) piece(B.ice || B.lava ? B.pieces[0] : "spring");
-      else if (k < 0.94) piece("stones");
+      else if (k < 0.94) piece(w >= 2 && r() < 0.35 ? "skyway" : "stones");
       else piece("tiers");
       sinceCheck += 6; sinceNest += 6;
     }
@@ -2253,7 +2460,7 @@ const PF = (() => {
     ents.push({ t: "crate", x: 5 * TS, y: 12 * TS - 12 });                // a small blaster crate near the start
     { const sentries = L.boss ? 0 : [...Array(nests)].reduce((a, _, i) => a + nestPlan(L, i).need, 0), have = () => ents.filter(e => e.t === "ammo").length;
       const coins = ents.filter(e => e.t === "coin"); for (const st of [3, 2, 1]) for (let i = 0; have() < sentries + 3 && i < coins.length; i += st) coins[i].t = "ammo";
-      for (let c = 12; have() < sentries + 3 && c < x - 12; c += 5) { let r0 = 0; while (r0 < ROWS && map[r0][c] !== 1) r0++; if (r0 < ROWS && map[r0 - 1][c] === 0 && !ents.some(e => Math.abs(e.x - c * TS) < 20 && e.t !== "coin")) ents.push({ t: "ammo", x: c * TS + 4, y: (r0 - 3) * TS }); } }
+      for (let c = 12; have() < sentries + 3 && c < x - 12; c += have() < sentries ? 3 : 5) { let r0 = 0; while (r0 < ROWS && map[r0][c] !== 1) r0++; if (r0 < ROWS && map[r0 - 1][c] === 0 && !ents.some(e => Math.abs(e.x - c * TS) < 20 && e.t !== "coin")) ents.push({ t: "ammo", x: c * TS + 4, y: (r0 - 3) * TS }); } }
     const cols = x;
     for (let y = 0; y < ROWS; y++) for (let c = 0; c < cols; c++) map[y][c] = map[y][c] || 0;
     /* hearts: one spare in the middle of longer levels */
@@ -3498,7 +3705,7 @@ const PF = (() => {
     S.t++;
     if (S.scope) { scopeFrame(); return; }
     const P = S.P, G = S.G;
-    critterTick();
+    critterTick(); airTick(); if (!S || S.over) return;
     if (S.shake > 0) S.shake--;
     const dir = (KEYS.right ? 1 : 0) - (KEYS.left ? 1 : 0); if (dir) P.face = dir;
     const jp = pressed("jump") || pressed("up");
@@ -3918,6 +4125,70 @@ const PF = (() => {
     for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [-1, -1], [1, 1], [-1, 1], [1, -1]]) ctx.drawImage(critMask, X + dx, Y + dy);
     ctx.drawImage(critCv, X, Y);
   }
+  /* ---------- air raids from world 2 (David, Nov 2026: "planes that fly over and drop bombs, helicopters that strafe bullets"; our own pixel art) ----------
+     A warning first. A plane crosses the sky and drops bombs: each one shows a red mark where it will land, so run clear.
+     A helicopter hovers ahead, aims, then sprays a line of bullets along the ground towards you: jump it. Never in a boss arena;
+     every raid can be dodged, and nothing ends because time runs out. */
+  function airTick() {
+    if (S.G.world < 2 || S.arena || window.__noAir) { S.bombs = S.bombs || []; return; }
+    S.bombs = S.bombs || [];
+    if (S.airT === undefined) S.airT = 600 + Math.floor(Math.random() * 400);
+    if (!S.air && --S.airT <= 0) spawnAir(Math.random() < .5 ? "plane" : "heli");
+    const A = S.air, w = S.G.world, P = S.P;
+    if (A) {
+      A.t++;
+      if (A.t < 80) { if (A.t === 1) { beep(330, .15, "sawtooth", .04); setTimeout(() => beep(330, .15, "sawtooth", .04), 250); } }
+      else if (A.k === "plane") {
+        if (A.t === 80) { A.x = S.cam + VW + 40; A.y = 30; }
+        A.x -= 2.4;
+        if (A.drops < A.n && A.x <= P.x + 120 - A.drops * 32) { A.drops++; S.bombs.push({ x: A.x, y: A.y + 6, vy: 0 }); beep(900, .08, "triangle", .03); }
+        if (A.x < S.cam - 70) S.air = null;
+      } else {
+        const hx = S.cam + 360;
+        if (A.t === 80) { A.x = S.cam + VW + 40; A.y = 40; A.state = "in"; }
+        if (A.state === "in") { A.x += (hx - A.x) * 0.06; if (Math.abs(A.x - hx) < 3) { A.state = "aim"; A.st = 0; } }
+        else if (A.state === "aim") { A.x = hx; A.st++; if (A.st > 55) { A.state = "fire"; A.st = 0; A.sx = hx - 20; beep(200, .3, "square", .04); } }
+        else if (A.state === "fire") { A.x = hx; A.st++; A.sx -= 3.2;
+          const gy = groundBelow(A.sx);
+          if (A.st % 3 === 0 && gy < ROWS * TS) { burst(A.sx, gy, "#ffd43b", 3); if (A.st % 6 === 0) beep(1200, .02, "square", .02); }
+          if (gy < ROWS * TS && P.ground && Math.abs(P.x + PH.w / 2 - A.sx) < 7 && Math.abs(P.y + PH.h - gy) < 3) hurt("Strafed! JUMP over the line of bullets");
+          if (!S || S.over) return;
+          if (A.sx < S.cam - 10 || A.st > 150) { A.passes++; if (A.passes < (w >= 3 ? 2 : 1)) { A.state = "aim"; A.st = 0; } else { A.state = "out"; } } }
+        else { A.x += 3; A.y -= 1.2; if (A.y < -30) S.air = null; }
+      }
+    }
+    for (const b of S.bombs) { b.vy += 0.16; b.y += b.vy; const gy = groundBelow(b.x);
+      if (b.y >= Math.min(gy, ROWS * TS) - 4) { b.done = true; if (gy < ROWS * TS) { burst(b.x, gy - 4, "#ff922b", 16); burst(b.x, gy - 4, "#495057", 8); S.shake = 6; beep(70, .3, "sawtooth", .07);
+        if (Math.abs(P.x + PH.w / 2 - b.x) < 20 && P.y + PH.h > gy - 34 && P.y < gy + 4) hurt("A bomb! Run clear of the red marks"); if (!S || S.over) return; } } }
+    S.bombs = S.bombs.filter(b => !b.done);
+  }
+  function spawnAir(k) { S.air = { k, t: 0, drops: 0, n: S.G.world >= 3 ? 4 : 3, passes: 0, x: -999, y: -99 }; S.airT = (S.G.world >= 3 ? 1000 : 1300) + Math.floor(Math.random() * 500); }
+  function drawAir(ctx, ox) {
+    const A = S.air, K = "#1b1b2f";
+    for (const b of S.bombs || []) { const gy = groundBelow(b.x), x = Math.round(b.x) + ox;
+      if (gy < ROWS * TS && S.t % 10 < 6) { ctx.strokeStyle = "#ff2b2b"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 6, gy - 4); ctx.lineTo(x + 6, gy + 2); ctx.moveTo(x + 6, gy - 4); ctx.lineTo(x - 6, gy + 2); ctx.stroke(); }
+      ctx.fillStyle = K; ctx.fillRect(x - 3, Math.round(b.y) - 5, 7, 10); ctx.fillStyle = "#495057"; ctx.fillRect(x - 2, Math.round(b.y) - 4, 5, 8); ctx.fillStyle = "#ff6b6b"; ctx.fillRect(x - 2, Math.round(b.y) - 7, 5, 2); }
+    if (!A || A.t < 80) return;
+    const x = Math.round(A.x) + ox, y = Math.round(A.y);
+    if (A.k === "plane") {
+      ctx.fillStyle = K; ctx.fillRect(x - 25, y - 6, 50, 12); ctx.fillStyle = "#7a8a96"; ctx.fillRect(x - 24, y - 5, 46, 10); ctx.fillStyle = "#9aa9b5"; ctx.fillRect(x - 24, y - 5, 46, 3);
+      ctx.fillStyle = "#5b6b78"; ctx.fillRect(x - 12, y - 2, 18, 4); ctx.fillRect(x + 18, y - 14, 8, 10); ctx.fillStyle = "#e03131"; ctx.fillRect(x + 19, y - 13, 6, 3);
+      ctx.fillStyle = "#74c0fc"; ctx.fillRect(x - 21, y - 3, 5, 3); ctx.fillStyle = "#adb5bd"; const p = S.t % 4 < 2; ctx.fillRect(x - 26, y + (p ? -9 : -2), 2, p ? 18 : 4);
+      if (A.drops < A.n) { ctx.fillStyle = "#ffd43b"; ctx.fillRect(x - 4, y + 5, 10, 2); }
+    } else {
+      ctx.fillStyle = K; ctx.fillRect(x - 14, y - 9, 30, 17); ctx.fillStyle = "#3b5a3a"; ctx.fillRect(x - 13, y - 8, 28, 15); ctx.fillStyle = "#74c0fc"; ctx.fillRect(x - 12, y - 6, 8, 7);
+      ctx.fillStyle = "#2f4a2f"; ctx.fillRect(x + 14, y - 5, 20, 4); ctx.fillStyle = "#adb5bd"; ctx.fillRect(x + 33, y - 9 + (S.t % 4 < 2 ? 0 : 3), 3, 9);
+      ctx.fillStyle = "#495057"; ctx.fillRect(x - 10, y + 8, 22, 2); const rw = 14 + 12 * Math.abs(Math.sin(S.t / 2)); ctx.fillStyle = "#ced4da"; ctx.fillRect(x + 1 - rw, y - 14, rw * 2, 2);
+      if (A.state === "aim") { const gy = groundBelow(A.x - 20); ctx.strokeStyle = `rgba(255,40,40,${0.4 + 0.4 * Math.abs(Math.sin(S.t / 4))})`; ctx.setLineDash([5, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 10, y + 6); ctx.lineTo(x - 20, Math.min(gy, ROWS * TS)); ctx.stroke(); ctx.setLineDash([]); }
+      if (A.state === "fire") { const sx = Math.round(A.sx) + ox, gy = groundBelow(A.sx); ctx.strokeStyle = "rgba(255,220,120,.8)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - 10, y + 6); ctx.lineTo(sx, Math.min(gy, ROWS * TS)); ctx.stroke();
+        if (gy < ROWS * TS) { ctx.fillStyle = "#ffd43b"; for (let i = 0; i < 4; i++) ctx.fillRect(sx + i * 5 - 2, gy - 3 - ((S.t + i) % 3) * 2, 2, 2); } }
+    }
+  }
+  function drawAirWarn(ctx) {
+    const A = S.air; if (!A || A.t >= 80 || S.t % 16 < 6) return;
+    ctx.fillStyle = "rgba(201,42,42,.9)"; ctx.fillRect(VW - 174, 24, 166, 30); ctx.fillStyle = "#ffd43b"; ctx.fillRect(VW - 172, 26, 162, 26);
+    txt(ctx, A.k === "plane" ? "◀ BOMBER! RUN FROM THE RED X" : "◀ CHOPPER! JUMP THE BULLETS", VW - 91, 43, 8, "#1b1b2f");
+  }
   function drawCritterWarn(ctx) {
     const w = S.critWarn; if (!w || S.t % 16 < 6) return;
     const K = CRITTERS[w.k], right = w.dir < 0, x = right ? VW - 70 : 70;
@@ -4090,6 +4361,7 @@ const PF = (() => {
     for (const sh of S.shells) { const x = sh.x + ox; ctx.fillStyle = sh.d % 10 < 5 ? "#ff3b3b" : "#ffd43b"; ctx.fillRect(x - 8, sh.y - 2, 16, 2); ctx.fillRect(x - 1, sh.y - 10, 2, 8); }
     for (const b of S.bolts) { ctx.fillStyle = "#9fe7ff"; ctx.fillRect(Math.round(b.x) + ox, Math.round(b.y), 6, 2); }
     if (S.critter) drawCritter(ctx, S.critter, ox);
+    drawAir(ctx, ox);
     const P = S.P;
     if (!(P.inv > 0 && S.t % 6 < 3)) {
       const legs = !P.ground ? "jump" : Math.abs(P.vx) > 0.3 ? (Math.floor(S.t / 6) % 2 ? "run1" : "run2") : "idle";
@@ -4118,7 +4390,7 @@ const PF = (() => {
     if (S.kit.steady) { txt(ctx, "STEADY", x, 13, 9, "#8ce99a", "left"); }
     txt(ctx, `● ${S.coins}`, VW - 8, 13, 9, "#ffd43b", "right");
   }
-  function messages() { S.msgs.slice(-2).forEach((m, i) => txt(S.ctx, m.t, VW / 2, 44 + i * 16, 11, m.c)); if (!S.scope) drawCritterWarn(S.ctx); }
+  function messages() { S.msgs.slice(-2).forEach((m, i) => txt(S.ctx, m.t, VW / 2, 44 + i * 16, 11, m.c)); if (!S.scope) { drawCritterWarn(S.ctx); drawAirWarn(S.ctx); } }
   /* test hooks: used only by tools/check_game4.js */
   const hook = {
     ...snipeHook,
@@ -4145,6 +4417,8 @@ const PF = (() => {
     bossHp: n => { if (S && S.boss) S.boss.hp = n; },
     stompBoss: () => { if (!S || !S.boss) return; const B = S.boss, b = bossBox(B); S.P.x = B.x + BW / 2 - PH.w / 2; S.P.y = b.top - PH.h - 4; S.P.vy = 2; S.P.vx = 0; },
     shootCore: () => { if (!S || !S.boss) return; const B = S.boss, b = bossBox(B); S.P.x = B.x - 40; S.P.face = 1; S.P.cd = 0; S.ammo = Math.max(S.ammo, 1); S.bolts.push({ x: B.x - 6, y: b.kneel ? S.arena.floor - 20 : S.arena.floor - 56, vx: 5, d: 20 }); },
+    air: k => { if (!S) return null; if (k) { spawnAir(k); S.air.t = 79; } return S.air && { k: S.air.k, t: S.air.t, state: S.air.state, x: S.air.x, sx: S.air.sx, drops: S.air.drops, bombs: (S.bombs || []).length }; },
+    airTimer: () => S && S.airT, bombs: () => S ? (S.bombs || []).map(b => ({ x: b.x, y: b.y })) : [],
     hurt: () => S && hurt("test"), win: () => S && end(true), lose: () => { if (S) { S.hearts = 1; S.shield = 0; S.P.inv = 0; hurt("test"); } }
   };
   /* ---------------- the title screen (all our own pixel art, drawn in code) ----------------
@@ -4339,11 +4613,14 @@ const totalStars = () => Object.values(S.levels).reduce((a, x) => a + (x.stars |
 
 /* ================= picking questions ================= */
 function makeGen(g) { for (let k = 0; k < 80; k++) { const q = g.make(S.seed++ * 7919 + hash(g.id) % 1000); if (q) return q; } return null; }
-function pick(track, rung, avoid) {
+/* David, Nov 2026: skills he picked from sample questions for Silver Cliffs (world 2) come up there most of the time */
+const FEATURE = { 2: ["m-shape-3b", "m-back-4b", "t-space-3b", "t-space-4b"] };
+function pick(track, rung, avoid, world) {
   const gens = GENS.filter(g => g.track === track && g.rung === rung);
   if (gens.length) {
-    /* a template: least recently used template for this step, then fresh numbers */
-    const g = gens.slice().sort((a, b) => (S.seen[a.id] || 0) - (S.seen[b.id] || 0))[0];
+    /* a template: least recently used template for this step (a featured one 3 times in 4 in its world), then fresh numbers */
+    const fe = gens.filter(g => (FEATURE[world] || []).includes(g.id)), from = fe.length && Math.random() < 0.75 ? fe : gens;
+    const g = from.slice().sort((a, b) => (S.seen[a.id] || 0) - (S.seen[b.id] || 0))[0];
     return makeGen(g);
   }
   const pool = HAND.filter(q => q.track === track && q.rung === rung && !avoid.includes(q.id));
@@ -4355,7 +4632,7 @@ function pick(track, rung, avoid) {
 function briefing(L, stage = 0) {
   const out = [], ids = [];
   /* a question counts as seen as soon as it is put into a briefing, so leaving a briefing early never brings its questions straight back */
-  const add = (track, rung, role) => { const q = pick(track, rung, ids); if (q) { ids.push(q.id); S.seen[q.gen || q.id] = S.seed++; out.push(Object.assign({}, q, { role })); } };
+  const add = (track, rung, role) => { const q = pick(track, rung, ids, L.world); if (q) { ids.push(q.id); S.seen[q.gen || q.id] = S.seed++; out.push(Object.assign({}, q, { role })); } };
   if (L.boss) {
     /* the boss mixes six skills (3 maths, 2 thinking, 1 cloze), still climbing: steps 1, 2, 3, 3, 4, 4 */
     const bySub = (s, n) => ORDER.filter(t => TR[t].subject === s).sort(() => Math.random() - .5).slice(0, n);
@@ -4510,7 +4787,7 @@ let CH = null;
 function onChest(info, api) {
   const others = ORDER.filter(t => t !== curTrack()), track = others[Math.floor(Math.random() * others.length)];
   const steps = info.boss ? [[2, 3], [3, 3], [3, 4], [4, 4]][info.world - 1] : [[1, 2], [2, 3], [3, 3], [3, 4]][info.world - 1], rung = steps[Math.floor(Math.random() * steps.length)];
-  const q = pick(track, rung, []); if (!q) { api.lock(); api.resume(); return; }
+  const q = pick(track, rung, [], info.world); if (!q) { api.lock(); api.resume(); return; }
   S.seen[q.gen || q.id] = S.seed++; save();
   CH = { q, info, api, done: false };
   const t = TR[q.track], letters = "ABCDE", visual = q.visual || q.options.some(o => /<svg/.test(o));

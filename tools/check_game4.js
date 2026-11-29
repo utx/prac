@@ -121,6 +121,37 @@ const cellsOf = (svg, colour) => { const out = []; const re = new RegExp(`<rect 
 const norm = cs => { const r0 = Math.min(...cs.map(c => c[0])), c0 = Math.min(...cs.map(c => c[1])); return cs.map(([r, c]) => [r - r0, c - c0]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x.join(",")).join(";"); };
 const rot = cs => cs.map(([r, c]) => [c, -r]);
 const SOLVE = {
+  /* David's Silver Cliffs skills (Nov 2026) */
+  "m-shape-3b": d => (d.L - 2 * d.c) * (d.W - 2 * d.c) * d.c / (d.form === "half" ? 2 : 1),
+  "m-back-4b": d => {   /* every assignment of whole numbers ≥ 1 that fits every clue; the target must score the same in all */
+    const words = d.clues.map(c => c[0]).concat(d.target), ls = [...new Set(words.join(""))];
+    if (ls.some(ch => !d.clues.some(c => c[0].includes(ch)))) return { error: "a letter of the target is in no clue" };
+    const ub = Object.fromEntries(ls.map(ch => [ch, Math.min(...d.clues.filter(c => c[0].includes(ch)).map(([w, sc]) => { const n = [...w].filter(x => x === ch).length; return Math.floor((sc - (w.length - n)) / n); }))]));
+    const totals = new Set(), v = {};
+    const rec = i => { if (i === ls.length) { if (d.clues.every(([w, sc]) => [...w].reduce((a, ch) => a + v[ch], 0) === sc)) totals.add([...d.target].reduce((a, ch) => a + v[ch], 0)); return; } for (let x = 1; x <= ub[ls[i]]; x++) { v[ls[i]] = x; rec(i + 1); } };
+    rec(0); return totals.size === 1 ? [...totals][0] : { error: `${totals.size} possible scores` }; },
+  "t-space-3b": d => {
+    const pos = { "north-west": [-1, 1], "north-east": [1, 1], "south-west": [-1, -1], "south-east": [1, -1] }, cn = Object.keys(pos);
+    const way = (a, b) => { const dx = Math.sign(pos[b][0] - pos[a][0]), dy = Math.sign(pos[b][1] - pos[a][1]); return (dy > 0 ? "north" : dy < 0 ? "south" : "") + (dx && dy ? "-" : "") + (dx > 0 ? "east" : dx < 0 ? "west" : ""); };
+    const res = new Set();
+    for (const p of perms(cn)) { const at = Object.fromEntries(d.ppl.map((n, i) => [n, p[i]])); if (d.clues.every(([a, b, dir]) => way(at[a], at[b]) === dir)) res.add(d.form === "facing" ? way(at[d.z], at[d.w]) : at[d.z]); }
+    return res.size === 1 ? { text: [...res][0] } : { error: `${res.size} possible answers` }; },
+  "t-space-4b": (d, q) => {
+    const drawn = [...q.stem.matchAll(/data-cells="([^"]*)"/g)].map(m => m[1]), mine = d.pieces.map(cs => cs.map(c => c.join(",")).join(";"));
+    if (drawn.join("|") !== mine.join("|")) return { error: "the picture is not drawn from the same pieces" };
+    const turn = cs => cs.map(([r, c]) => [c, 2 - r]), mir = cs => cs.map(([r, c]) => [r, 2 - c]);
+    const fill = (a, b, over) => {   /* place both pieces in a 3 by 3 square, every way, and see if they fill it with no overlap */
+      const ways = cs => { const out = []; let x = cs; for (let i = 0; i < 4; i++) { out.push(x); if (over) out.push(mir(x)); x = turn(x); } return out; };
+      const shifts = cs => { const out = []; for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) { const m = cs.map(([r, c]) => [r + dr, c + dc]); if (m.every(([r, c]) => r >= 0 && r < 3 && c >= 0 && c < 3)) out.push(new Set(m.map(([r, c]) => r * 3 + c))); } return out; };
+      if (a.length + b.length !== 9) return false;
+      const A = ways(a).flatMap(shifts), Bs = ways(b).flatMap(shifts);
+      return A.some(sa => Bs.some(sb => [...sb].every(i => !sa.has(i)))); };
+    const pairs = []; const rec = (left, cur) => { if (!left.length) { pairs.push(cur); return; } const [x, ...rest] = left; rest.forEach((y, i) => rec(rest.filter((_, j) => j !== i), [...cur, [x, y]])); }; rec([0, 1, 2, 3, 4, 5], []);
+    const ok = over => pairs.filter(m => m.every(([x, y]) => fill(d.pieces[x], d.pieces[y], over)));
+    const a = ok(true), b = ok(false);
+    if (a.length !== 1) return { error: `${a.length} pairings work if the pieces can be turned over` };
+    if (b.length !== 1) return { error: "the pairing doesn't work with turning round only" };
+    return { text: a[0].map(([x, y]) => `${x + 1} and ${y + 1}`).join("; ") }; },
   "m-frac-1": (d, q) => ({ value: d.k / d.n, by: "frac" }),
   "m-frac-2": d => d.total * d.n / d.d,
   "m-frac-3": d => Math.abs(d.n * d.a / d.b - d.s),
@@ -214,7 +245,7 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
   const browser = await chromium.launch();
   const url = "file://" + PAGE;
   const errs = [];
-  const open = async (vp, q = "", splash = false) => { const p = await browser.newPage({ viewport: vp }); if (!splash) await p.addInitScript(() => { window.__noSplash = true; window.__noIntro = true; window.__noVeh = true; window.__noCritter = true; }); p.on("pageerror", e => errs.push(e.message)); p.on("console", m => { if (m.type() === "error" && !/ERR_FAILED|fonts\.g/.test(m.text())) errs.push(m.text()); }); await p.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort()); await p.goto(url + q); return p; };
+  const open = async (vp, q = "", splash = false) => { const p = await browser.newPage({ viewport: vp }); if (!splash) await p.addInitScript(() => { window.__noSplash = true; window.__noIntro = true; window.__noVeh = true; window.__noCritter = true; window.__noAir = true; }); p.on("pageerror", e => errs.push(e.message)); p.on("console", m => { if (m.type() === "error" && !/ERR_FAILED|fonts\.g/.test(m.text())) errs.push(m.text()); }); await p.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort()); await p.goto(url + q); return p; };
   /* the title screen: it animates, a key press flashes into the map */
   { const ps = await open({ width: 1280, height: 800 }, "", true);
     if (!(await ps.isVisible("#splash"))) bad("the game should open on its title screen");
@@ -607,6 +638,37 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
     for (let k = 0; k < 20 && !(await pe.isVisible("#scr-result")); k++) await W(150);
     if (!/ROUND LOST/.test(await pe.textContent("#scr-result"))) bad("losing all your hearts at a nest should lose the round");
     await pe.evaluate(() => localStorage.clear()); await pe.close(); }
+  /* from Silver Cliffs (world 2) on (David, Nov 2026): moving platforms above the ground, more moving enemies, and air raids */
+  { const lay = await p.evaluate(() => { const __stages = __rr.LEVELS.flatMap(L => (L.boss ? [0] : [0, 1, 2]).map(st => Object.assign({ id: `${L.id}#${st + 1}` }, __rr.levelFor(L, st)))); const out = {}; for (const w of [1, 2, 3, 4]) { let high = 0, movers = 0, fliers = 0; for (const L of __stages.filter(L => L.world === w && !L.boss)) { const G = __rr.PF.gen(L);
+        for (const e of G.ents) { if (e.t === "mover") { movers++; const c = Math.floor(e.x0 / 16) - 1; let row = 0; while (row < 17 && G.map[row][c] !== 1) row++; if (e.y / 16 < row - 0.5) high++; } if (e.t === "drone" || e.t === "swooper") fliers++; } } out[w] = { high, movers, fliers }; } return out; });
+    for (const w of [2, 3, 4]) { if (!(lay[w].high >= 12)) bad(`world ${w} should have moving platforms up above the ground (${JSON.stringify(lay[w])})`); if (!(lay[w].fliers > lay[1].fliers)) bad(`world ${w} should have more flying enemies than world 1 (${JSON.stringify(lay)})`); } }
+  { const pa = await open({ width: 1280, height: 800 }); const H = (f, a) => pa.evaluate(f, a); const W = ms => pa.waitForTimeout(ms);
+    await H(() => { window.__noAir = false; __rr.startBrief("1-L2", 0); }); for (let i = 0; i < 4; i++) { await H(() => { const B = __rr.B(); __rr.answer(B.qs[B.i].answer); }); await pa.click("#btn-next"); } await pa.click("#btn-play"); await W(300);
+    if ((await H(() => __rr.PF.hook.airTimer())) !== undefined) bad("world 1 should have no air raids");
+    await H(() => __rr.PF.stop());
+    /* a bomber: a warning, then bombs with red marks; one landing on you costs a heart (or the shield) */
+    await H(() => { __rr.startBrief("2-L2", 0); }); for (let i = 0; i < 4; i++) { await H(w => { const B = __rr.B(), q = B.qs[B.i]; __rr.answer(B.i < 1 ? (q.answer + 1) % q.options.length : q.answer); }); await pa.click("#btn-next"); } await pa.click("#btn-play"); await W(300);
+    if (!((await H(() => __rr.PF.hook.airTimer())) > 0)) bad("Silver Cliffs should have air raids coming");
+    await H(() => __rr.PF.hook.teleport(30)); await W(300);
+    const hs = () => H(() => __rr.PF.hook.state().hearts + __rr.PF.hook.state().shield), h0 = await hs();
+    await H(() => __rr.PF.hook.air("plane")); let bombs = 0; for (let k = 0; k < 40 && !bombs; k++) { await W(100); bombs = (await H(() => __rr.PF.hook.bombs())).length; }
+    if (!bombs) bad("a bomber should drop bombs");
+    if (shots) await pa.screenshot({ path: path.join(shots, "rr-bomber.png") });
+    await H(() => { const b = __rr.PF.hook.bombs()[0]; const s = __rr.PF.hook.state(); __rr.PF.hook.place(b.x - 5, s.y); }); await W(1400);
+    if (!((await hs()) < h0)) bad("a bomb landing on you should cost a heart (or the shield)");
+    for (let k = 0; k < 40 && (await H(() => __rr.PF.hook.air())); k++) await W(150);
+    /* a chopper: aims, then strafes a line of bullets along the ground; standing in it costs a heart */
+    const h1 = await hs(); await H(() => __rr.PF.hook.teleport(60)); await W(200);
+    await H(() => __rr.PF.hook.air("heli")); let fired = false; for (let k = 0; k < 60 && !fired; k++) { await W(100); fired = ((await H(() => __rr.PF.hook.air())) || {}).state === "fire"; }
+    if (!fired) bad("a chopper should hover, aim and then strafe");
+    if (shots) await pa.screenshot({ path: path.join(shots, "rr-chopper.png") });
+    for (let k = 0; k < 40 && (await hs()) === h1; k++) await W(100);
+    if (!((await hs()) < h1)) bad("standing in the chopper's line of bullets should cost a heart (or the shield)");
+    await pa.evaluate(() => localStorage.clear()); await pa.close(); }
+  /* the skills David picked for Silver Cliffs come up there most of the time */
+  { const f = await p.evaluate(() => { const out = { "m-shape-3b": 0, "t-space-3b": 0, "t-space-4b": 0, "m-back-4b": 0 }; const L3 = __rr.LEVELS.find(L => L.id === "2-L3"), L4 = __rr.LEVELS.find(L => L.id === "2-L4");
+      for (let i = 0; i < 12; i++) { for (const q of __rr.briefing(L4, 1).concat(__rr.briefing(L4, 2), __rr.briefing(L3, 2))) if (out[q.gen] !== undefined) out[q.gen]++; } return out; });
+    for (const [k, n] of Object.entries(f)) if (n < 6) bad(`${k} should come up most of the time in Silver Cliffs (${n} of 12)`); }
   /* losing: one retry with the same kit, then a new briefing */
   await p.evaluate(() => __rr.PF.hook.lose()); await p.waitForTimeout(900);
   if (!(await p.isVisible("#btn-retry"))) bad("losing should offer a retry with the same kit");

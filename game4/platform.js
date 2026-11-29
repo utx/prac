@@ -86,7 +86,21 @@ const PF = (() => {
         for (let k = 0; k < 3; k++) { const g = int(2, maxGap); for (let i = 0; i < g; i++) air(x + i); ents.push({ t: "coin", x: (x + 1) * TS + 4, y: (gh - 3) * TS }); x += g; const h = Math.max(8, Math.min(14, gh + int(-1, 1))); gh = h; for (let i = 0; i < 2; i++) ground(x + i, gh); x += 2; }
         flat(2);
       } else if (name === "boulders") { flat(int(7, 9)); ents.push({ t: "boulder", x: (x - 1) * TS, y: (gh - 1) * TS - 2, x0: (x - 1) * TS, y0: (gh - 1) * TS - 2 }); }
-      else if (name === "tiers") {                /* a choice: the high road (blocks, bullets) or the low road (bots) */
+      else if (name === "skyway") {               /* from world 2 (David, Nov 2026: "more using of moving platforms above the ground"): a wide pit crossed on two moving platforms, the second one higher */
+        const g = int(10, 11 + (w >= 3 ? 1 : 0)), up = gh - 1, hi = gh - 3, v = 0.6 + 0.1 * w;
+        for (let i = 0; i < g; i++) air(x + i);
+        ents.push({ t: "mover", x: x * TS, y: up * TS, wd: 3 * TS, x0: x * TS, x1: (x + 2) * TS, v }, { t: "mover", x: (x + g - 3) * TS, y: hi * TS, wd: 3 * TS, x0: (x + 4) * TS, x1: (x + g - 3) * TS, v: -v });
+        for (let i = 0; i <= 4; i++) reachCells.push([x + i, up]); for (let i = 4; i < g; i++) reachCells.push([x + i, hi]);
+        for (let i = 5; i < g - 1; i += 2) ents.push({ t: i === g - 2 || i === g - 3 ? "ammo" : "coin", x: (x + i) * TS + 4, y: (hi - 2) * TS });
+        if (w >= 3) ents.push({ t: "drone", x: (x + Math.floor(g / 2)) * TS, y: (hi - 4) * TS, y0: (hi - 4) * TS });
+        x += g; flat(int(3, 4));
+      } else if (name === "highway") {            /* a moving platform high over a stretch of bots, with gold bullets up top (the low road is the bots) */
+        const x0 = x, n = 12; flat(n, { walker: true }); ents.push({ t: "hopper", x: (x0 + 8) * TS, y: gh * TS - 10, y0: gh * TS - 10 });
+        map[gh - 2][x0 + 1] = 2;
+        ents.push({ t: "mover", x: (x0 + 2) * TS, y: (gh - 4) * TS, wd: 3 * TS, x0: (x0 + 2) * TS, x1: (x0 + n - 4) * TS, v: 0.6 + 0.1 * w });
+        for (let i = 3; i <= n - 3; i += 3) ents.push({ t: i === 6 ? "ammo" : "coin", x: (x0 + i) * TS + 4, y: (gh - 6) * TS });
+        flat(2);
+      } else if (name === "tiers") {                /* a choice: the high road (blocks, bullets) or the low road (bots) */
         const x0 = x; flat(11, { walker: true });
         map[gh - 2][x0 + 1] = 2; for (let i = 3; i <= 9; i++) map[gh - 4][x0 + i] = 2;
         for (let i = 4; i <= 8; i += 2) ents.push({ t: i === 6 ? "ammo" : "coin", x: (x0 + i) * TS + 4, y: (gh - 6) * TS });
@@ -96,7 +110,7 @@ const PF = (() => {
     flat(6);
     ents.push({ t: "check", x: 2 * TS, y: gh * TS });
     /* the opening challenge: every stage starts with a moving platform and a crumbling bridge (boss runs too) */
-    piece("mover"); piece("crumble"); piece(B.pieces[0]);          /* … and straight away, this place's own hazard */
+    piece(w >= 2 ? "skyway" : "mover"); piece("crumble"); piece(B.pieces[0]);          /* … and straight away, this place's own hazard */
     let chests = 0, sinceCheck = 0, nests = 0, wantNests = L.boss ? 0 : w <= 2 ? 2 : 3, sinceNest = 0;
     while (x < len - 14) {
       const k = r();
@@ -105,10 +119,11 @@ const PF = (() => {
         ents.push({ t: "sign", x: (x - 5) * TS, y: gh * TS, nest: nests }); ents.push({ t: "ammo", x: (x - 2) * TS + 4, y: (gh - 4) * TS }); flat(3); ents.push({ t: "nest", x: (x) * TS, y: gh * TS, id: nests }); flat(4); ground(x, gh); for (let y = 0; y < gh; y++) map[y][x] = 4; ents.push({ t: "gate", x: x * TS, y: gh * TS, col: x, nest: nests }); x++; flat(3); nests++; sinceNest = 0; sinceCheck += 8; continue;
       }
       if (!L.boss && chests < 2 && x >= Math.round(len * (chests ? 0.68 : 0.3))) { flat(2); ents.push({ t: "chest", x: x * TS + 2, y: gh * TS - 12 }); flat(4); chests++; continue; }
-      if (k < 0.06) flat(int(4, 6), { walker: r() < walkerP, coins: r() < 0.5 });
+      if (k < 0.06) { if (w >= 2 && r() < 0.6) piece("highway"); else flat(int(4, 6), { walker: r() < walkerP, coins: r() < 0.5 }); }
       else if (k < 0.18) {                                            /* a gap with coins over it */
         const g = int(2, maxGap); for (let i = 0; i < g; i++) air(x + i);
         for (let i = 0; i < g; i++) ents.push({ t: i === Math.floor(g / 2) ? "ammo" : "coin", x: (x + i) * TS + 4, y: (gh - 3) * TS });   /* a bullet at the top of the jump */
+        if (w >= 2 && r() < 0.5) ents.push({ t: "drone", x: (x + Math.floor(g / 2)) * TS - 2, y: (gh - 6) * TS, y0: (gh - 6) * TS });     /* from world 2 a drone patrols over the gap: time the jump */
         x += g; flat(int(3, 5));
       } else if (k < 0.26) {                                          /* a step up or down */
         const d = int(1, maxStep) * (r() < 0.5 ? -1 : 1); gh = Math.max(8, Math.min(14, gh + d)); flat(int(4, 6), { walker: r() < walkerP * 0.6 });
@@ -121,6 +136,7 @@ const PF = (() => {
           ents.push({ t: p === n - 1 ? "ammo" : "coin", x: (px + 1) * TS + 4, y: (h - 2) * TS + 4 });
           px += wid; const g = int(1, 2); for (let i = 0; i < g; i++) air(px++);
         }
+        if (w >= 2 && r() < 0.45) ents.push({ t: "swooper", x: (x + 2) * TS, y: (top - 7) * TS, y0: (top - 7) * TS, x0: (x + 2) * TS });
         x = px; flat(int(3, 5));
       } else if (k < 0.43) {                                         /* spikes on the ground */
         flat(2); const s = int(1, w === 1 ? 2 : 3); for (let i = 0; i < s; i++) { ground(x + i, gh); map[gh - 1][x + i] = 3; } x += s; flat(int(3, 4));
@@ -140,10 +156,10 @@ const PF = (() => {
       } else if (k < 0.66) { flat(int(6, 8), { walker: true, coins: true }); ents.push({ t: "ammo", x: (x - 4) * TS + 4, y: (gh - 3) * TS }); if (w >= 2) foe(x - 2);
         ents.push({ t: "ammo", high: true, x: (x - 6) * TS + 4, y: (gh - 6) * TS });             /* only a double jump reaches this one */ }
       else if (k < 0.70) piece(B.pieces[int(0, B.pieces.length - 1)]);   /* this place's own hazards come often */
-      else if (k < 0.76) piece("mover");
+      else if (k < 0.76) piece(w >= 2 && r() < 0.7 ? (r() < 0.55 ? "skyway" : "highway") : "mover");
       else if (k < 0.82) piece("crumble");
       else if (k < 0.88) piece(B.ice || B.lava ? B.pieces[0] : "spring");
-      else if (k < 0.94) piece("stones");
+      else if (k < 0.94) piece(w >= 2 && r() < 0.35 ? "skyway" : "stones");
       else piece("tiers");
       sinceCheck += 6; sinceNest += 6;
     }
@@ -160,7 +176,7 @@ const PF = (() => {
     ents.push({ t: "crate", x: 5 * TS, y: 12 * TS - 12 });                // a small blaster crate near the start
     { const sentries = L.boss ? 0 : [...Array(nests)].reduce((a, _, i) => a + nestPlan(L, i).need, 0), have = () => ents.filter(e => e.t === "ammo").length;
       const coins = ents.filter(e => e.t === "coin"); for (const st of [3, 2, 1]) for (let i = 0; have() < sentries + 3 && i < coins.length; i += st) coins[i].t = "ammo";
-      for (let c = 12; have() < sentries + 3 && c < x - 12; c += 5) { let r0 = 0; while (r0 < ROWS && map[r0][c] !== 1) r0++; if (r0 < ROWS && map[r0 - 1][c] === 0 && !ents.some(e => Math.abs(e.x - c * TS) < 20 && e.t !== "coin")) ents.push({ t: "ammo", x: c * TS + 4, y: (r0 - 3) * TS }); } }
+      for (let c = 12; have() < sentries + 3 && c < x - 12; c += have() < sentries ? 3 : 5) { let r0 = 0; while (r0 < ROWS && map[r0][c] !== 1) r0++; if (r0 < ROWS && map[r0 - 1][c] === 0 && !ents.some(e => Math.abs(e.x - c * TS) < 20 && e.t !== "coin")) ents.push({ t: "ammo", x: c * TS + 4, y: (r0 - 3) * TS }); } }
     const cols = x;
     for (let y = 0; y < ROWS; y++) for (let c = 0; c < cols; c++) map[y][c] = map[y][c] || 0;
     /* hearts: one spare in the middle of longer levels */
@@ -306,7 +322,7 @@ const PF = (() => {
     S.t++;
     if (S.scope) { scopeFrame(); return; }
     const P = S.P, G = S.G;
-    critterTick();
+    critterTick(); airTick(); if (!S || S.over) return;
     if (S.shake > 0) S.shake--;
     const dir = (KEYS.right ? 1 : 0) - (KEYS.left ? 1 : 0); if (dir) P.face = dir;
     const jp = pressed("jump") || pressed("up");
@@ -726,6 +742,70 @@ const PF = (() => {
     for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [-1, -1], [1, 1], [-1, 1], [1, -1]]) ctx.drawImage(critMask, X + dx, Y + dy);
     ctx.drawImage(critCv, X, Y);
   }
+  /* ---------- air raids from world 2 (David, Nov 2026: "planes that fly over and drop bombs, helicopters that strafe bullets"; our own pixel art) ----------
+     A warning first. A plane crosses the sky and drops bombs: each one shows a red mark where it will land, so run clear.
+     A helicopter hovers ahead, aims, then sprays a line of bullets along the ground towards you: jump it. Never in a boss arena;
+     every raid can be dodged, and nothing ends because time runs out. */
+  function airTick() {
+    if (S.G.world < 2 || S.arena || window.__noAir) { S.bombs = S.bombs || []; return; }
+    S.bombs = S.bombs || [];
+    if (S.airT === undefined) S.airT = 600 + Math.floor(Math.random() * 400);
+    if (!S.air && --S.airT <= 0) spawnAir(Math.random() < .5 ? "plane" : "heli");
+    const A = S.air, w = S.G.world, P = S.P;
+    if (A) {
+      A.t++;
+      if (A.t < 80) { if (A.t === 1) { beep(330, .15, "sawtooth", .04); setTimeout(() => beep(330, .15, "sawtooth", .04), 250); } }
+      else if (A.k === "plane") {
+        if (A.t === 80) { A.x = S.cam + VW + 40; A.y = 30; }
+        A.x -= 2.4;
+        if (A.drops < A.n && A.x <= P.x + 120 - A.drops * 32) { A.drops++; S.bombs.push({ x: A.x, y: A.y + 6, vy: 0 }); beep(900, .08, "triangle", .03); }
+        if (A.x < S.cam - 70) S.air = null;
+      } else {
+        const hx = S.cam + 360;
+        if (A.t === 80) { A.x = S.cam + VW + 40; A.y = 40; A.state = "in"; }
+        if (A.state === "in") { A.x += (hx - A.x) * 0.06; if (Math.abs(A.x - hx) < 3) { A.state = "aim"; A.st = 0; } }
+        else if (A.state === "aim") { A.x = hx; A.st++; if (A.st > 55) { A.state = "fire"; A.st = 0; A.sx = hx - 20; beep(200, .3, "square", .04); } }
+        else if (A.state === "fire") { A.x = hx; A.st++; A.sx -= 3.2;
+          const gy = groundBelow(A.sx);
+          if (A.st % 3 === 0 && gy < ROWS * TS) { burst(A.sx, gy, "#ffd43b", 3); if (A.st % 6 === 0) beep(1200, .02, "square", .02); }
+          if (gy < ROWS * TS && P.ground && Math.abs(P.x + PH.w / 2 - A.sx) < 7 && Math.abs(P.y + PH.h - gy) < 3) hurt("Strafed! JUMP over the line of bullets");
+          if (!S || S.over) return;
+          if (A.sx < S.cam - 10 || A.st > 150) { A.passes++; if (A.passes < (w >= 3 ? 2 : 1)) { A.state = "aim"; A.st = 0; } else { A.state = "out"; } } }
+        else { A.x += 3; A.y -= 1.2; if (A.y < -30) S.air = null; }
+      }
+    }
+    for (const b of S.bombs) { b.vy += 0.16; b.y += b.vy; const gy = groundBelow(b.x);
+      if (b.y >= Math.min(gy, ROWS * TS) - 4) { b.done = true; if (gy < ROWS * TS) { burst(b.x, gy - 4, "#ff922b", 16); burst(b.x, gy - 4, "#495057", 8); S.shake = 6; beep(70, .3, "sawtooth", .07);
+        if (Math.abs(P.x + PH.w / 2 - b.x) < 20 && P.y + PH.h > gy - 34 && P.y < gy + 4) hurt("A bomb! Run clear of the red marks"); if (!S || S.over) return; } } }
+    S.bombs = S.bombs.filter(b => !b.done);
+  }
+  function spawnAir(k) { S.air = { k, t: 0, drops: 0, n: S.G.world >= 3 ? 4 : 3, passes: 0, x: -999, y: -99 }; S.airT = (S.G.world >= 3 ? 1000 : 1300) + Math.floor(Math.random() * 500); }
+  function drawAir(ctx, ox) {
+    const A = S.air, K = "#1b1b2f";
+    for (const b of S.bombs || []) { const gy = groundBelow(b.x), x = Math.round(b.x) + ox;
+      if (gy < ROWS * TS && S.t % 10 < 6) { ctx.strokeStyle = "#ff2b2b"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 6, gy - 4); ctx.lineTo(x + 6, gy + 2); ctx.moveTo(x + 6, gy - 4); ctx.lineTo(x - 6, gy + 2); ctx.stroke(); }
+      ctx.fillStyle = K; ctx.fillRect(x - 3, Math.round(b.y) - 5, 7, 10); ctx.fillStyle = "#495057"; ctx.fillRect(x - 2, Math.round(b.y) - 4, 5, 8); ctx.fillStyle = "#ff6b6b"; ctx.fillRect(x - 2, Math.round(b.y) - 7, 5, 2); }
+    if (!A || A.t < 80) return;
+    const x = Math.round(A.x) + ox, y = Math.round(A.y);
+    if (A.k === "plane") {
+      ctx.fillStyle = K; ctx.fillRect(x - 25, y - 6, 50, 12); ctx.fillStyle = "#7a8a96"; ctx.fillRect(x - 24, y - 5, 46, 10); ctx.fillStyle = "#9aa9b5"; ctx.fillRect(x - 24, y - 5, 46, 3);
+      ctx.fillStyle = "#5b6b78"; ctx.fillRect(x - 12, y - 2, 18, 4); ctx.fillRect(x + 18, y - 14, 8, 10); ctx.fillStyle = "#e03131"; ctx.fillRect(x + 19, y - 13, 6, 3);
+      ctx.fillStyle = "#74c0fc"; ctx.fillRect(x - 21, y - 3, 5, 3); ctx.fillStyle = "#adb5bd"; const p = S.t % 4 < 2; ctx.fillRect(x - 26, y + (p ? -9 : -2), 2, p ? 18 : 4);
+      if (A.drops < A.n) { ctx.fillStyle = "#ffd43b"; ctx.fillRect(x - 4, y + 5, 10, 2); }
+    } else {
+      ctx.fillStyle = K; ctx.fillRect(x - 14, y - 9, 30, 17); ctx.fillStyle = "#3b5a3a"; ctx.fillRect(x - 13, y - 8, 28, 15); ctx.fillStyle = "#74c0fc"; ctx.fillRect(x - 12, y - 6, 8, 7);
+      ctx.fillStyle = "#2f4a2f"; ctx.fillRect(x + 14, y - 5, 20, 4); ctx.fillStyle = "#adb5bd"; ctx.fillRect(x + 33, y - 9 + (S.t % 4 < 2 ? 0 : 3), 3, 9);
+      ctx.fillStyle = "#495057"; ctx.fillRect(x - 10, y + 8, 22, 2); const rw = 14 + 12 * Math.abs(Math.sin(S.t / 2)); ctx.fillStyle = "#ced4da"; ctx.fillRect(x + 1 - rw, y - 14, rw * 2, 2);
+      if (A.state === "aim") { const gy = groundBelow(A.x - 20); ctx.strokeStyle = `rgba(255,40,40,${0.4 + 0.4 * Math.abs(Math.sin(S.t / 4))})`; ctx.setLineDash([5, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 10, y + 6); ctx.lineTo(x - 20, Math.min(gy, ROWS * TS)); ctx.stroke(); ctx.setLineDash([]); }
+      if (A.state === "fire") { const sx = Math.round(A.sx) + ox, gy = groundBelow(A.sx); ctx.strokeStyle = "rgba(255,220,120,.8)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - 10, y + 6); ctx.lineTo(sx, Math.min(gy, ROWS * TS)); ctx.stroke();
+        if (gy < ROWS * TS) { ctx.fillStyle = "#ffd43b"; for (let i = 0; i < 4; i++) ctx.fillRect(sx + i * 5 - 2, gy - 3 - ((S.t + i) % 3) * 2, 2, 2); } }
+    }
+  }
+  function drawAirWarn(ctx) {
+    const A = S.air; if (!A || A.t >= 80 || S.t % 16 < 6) return;
+    ctx.fillStyle = "rgba(201,42,42,.9)"; ctx.fillRect(VW - 174, 24, 166, 30); ctx.fillStyle = "#ffd43b"; ctx.fillRect(VW - 172, 26, 162, 26);
+    txt(ctx, A.k === "plane" ? "◀ BOMBER! RUN FROM THE RED X" : "◀ CHOPPER! JUMP THE BULLETS", VW - 91, 43, 8, "#1b1b2f");
+  }
   function drawCritterWarn(ctx) {
     const w = S.critWarn; if (!w || S.t % 16 < 6) return;
     const K = CRITTERS[w.k], right = w.dir < 0, x = right ? VW - 70 : 70;
@@ -898,6 +978,7 @@ const PF = (() => {
     for (const sh of S.shells) { const x = sh.x + ox; ctx.fillStyle = sh.d % 10 < 5 ? "#ff3b3b" : "#ffd43b"; ctx.fillRect(x - 8, sh.y - 2, 16, 2); ctx.fillRect(x - 1, sh.y - 10, 2, 8); }
     for (const b of S.bolts) { ctx.fillStyle = "#9fe7ff"; ctx.fillRect(Math.round(b.x) + ox, Math.round(b.y), 6, 2); }
     if (S.critter) drawCritter(ctx, S.critter, ox);
+    drawAir(ctx, ox);
     const P = S.P;
     if (!(P.inv > 0 && S.t % 6 < 3)) {
       const legs = !P.ground ? "jump" : Math.abs(P.vx) > 0.3 ? (Math.floor(S.t / 6) % 2 ? "run1" : "run2") : "idle";
@@ -926,7 +1007,7 @@ const PF = (() => {
     if (S.kit.steady) { txt(ctx, "STEADY", x, 13, 9, "#8ce99a", "left"); }
     txt(ctx, `● ${S.coins}`, VW - 8, 13, 9, "#ffd43b", "right");
   }
-  function messages() { S.msgs.slice(-2).forEach((m, i) => txt(S.ctx, m.t, VW / 2, 44 + i * 16, 11, m.c)); if (!S.scope) drawCritterWarn(S.ctx); }
+  function messages() { S.msgs.slice(-2).forEach((m, i) => txt(S.ctx, m.t, VW / 2, 44 + i * 16, 11, m.c)); if (!S.scope) { drawCritterWarn(S.ctx); drawAirWarn(S.ctx); } }
   /* test hooks: used only by tools/check_game4.js */
   const hook = {
     ...snipeHook,
@@ -953,6 +1034,8 @@ const PF = (() => {
     bossHp: n => { if (S && S.boss) S.boss.hp = n; },
     stompBoss: () => { if (!S || !S.boss) return; const B = S.boss, b = bossBox(B); S.P.x = B.x + BW / 2 - PH.w / 2; S.P.y = b.top - PH.h - 4; S.P.vy = 2; S.P.vx = 0; },
     shootCore: () => { if (!S || !S.boss) return; const B = S.boss, b = bossBox(B); S.P.x = B.x - 40; S.P.face = 1; S.P.cd = 0; S.ammo = Math.max(S.ammo, 1); S.bolts.push({ x: B.x - 6, y: b.kneel ? S.arena.floor - 20 : S.arena.floor - 56, vx: 5, d: 20 }); },
+    air: k => { if (!S) return null; if (k) { spawnAir(k); S.air.t = 79; } return S.air && { k: S.air.k, t: S.air.t, state: S.air.state, x: S.air.x, sx: S.air.sx, drops: S.air.drops, bombs: (S.bombs || []).length }; },
+    airTimer: () => S && S.airT, bombs: () => S ? (S.bombs || []).map(b => ({ x: b.x, y: b.y })) : [],
     hurt: () => S && hurt("test"), win: () => S && end(true), lose: () => { if (S) { S.hearts = 1; S.shield = 0; S.P.inv = 0; hurt("test"); } }
   };
   /* ---------------- the title screen (all our own pixel art, drawn in code) ----------------
