@@ -446,6 +446,7 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
   for (let i = 0; i < 4; i++) { await p.evaluate(() => { const B = __rr.B(); __rr.answer(B.qs[B.i].answer); }); await p.click("#btn-next"); }
   await p.click("#btn-play"); await p.waitForTimeout(300);
   await p.evaluate(() => { const n = __rr.PF.hook.nests()[0]; __rr.PF.hook.teleport(Math.floor(n.x / 16)); }); await p.waitForTimeout(150); await p.keyboard.press("KeyE"); await p.waitForTimeout(100);
+  await p.evaluate(() => __rr.PF.hook.clearSci());          /* this nest is a rescue: a scientist walking past could take the test's shot */
   const hp0 = await p.evaluate(() => __rr.PF.hook.state().hearts);
   await p.keyboard.down("KeyK"); await p.waitForTimeout(3500); await p.keyboard.up("KeyK");
   const hp1 = await p.evaluate(() => __rr.PF.hook.state().hearts); if (hp1 !== hp0) bad("holding K (duck) should dodge every sniper shot");

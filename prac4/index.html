@@ -3669,6 +3669,8 @@ const PF = (() => {
     aimNpc: (k, i) => { const ss = curSS(); const n = ss && ss.npcs.filter(q => q.k === k)[i || 0]; if (!n) return false; const a = S.kit.steady ? 2.5 : 5.5, y = k === "sci" ? FAR - 6 : FAR - FH * n.up + 14 - (rangeAt(ss, n.at) / 100 - 1) * 8;
       S.stop = 0; S.scope.x = n.x - a * Math.sin((S.t + 1) / 23); S.scope.y = y - a * 0.8 * Math.sin((S.t + 1) / 31 + 1); S.scope.cd = 0; return true; },
     setRockets: n => { if (S) S.rockets = n; },
+    /* friendly scientists walk in front of the enemies (a rescue mission): tests that aim at an enemy take them away first */
+    clearSci: () => { const ss = curSS(); if (ss) ss.npcs = ss.npcs.filter(n => n.k !== "sci"); },
     /* send the medic to a knocked-out enemy once the body has landed (his own choice is random, so tests use this) */
     medicTo: () => { const ss = curSS(); if (!ss) return false; const m = ss.list.find(q => q.alive && q.kind === "medic"), body = ss.list.find(q => !q.alive && q.canRevive && q.rag && q.rag.land && !q.healer);
       if (!m || !body) return false; m.freeze = false; body.healer = m.id; m.body = body.id; m.tx = body.rag.x + (body.rag.x > m.x ? -12 : 12); m.state = "run"; m.st = 0; return true; },
