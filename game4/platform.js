@@ -158,8 +158,8 @@ const PF = (() => {
     }
     else { flat(12); ents.push({ t: "goal", x: (x - 5) * TS, y: gh * TS }); }
     ents.push({ t: "crate", x: 5 * TS, y: 12 * TS - 12 });                // a small blaster crate near the start
-    { const sentries = L.boss ? 0 : (w === 1 ? 2 : w === 4 ? 4 : 3) * nests, have = () => ents.filter(e => e.t === "ammo").length;
-      const coins = ents.filter(e => e.t === "coin"); for (let i = 0; have() < sentries + 3 && i < coins.length; i += 3) coins[i].t = "ammo";
+    { const sentries = L.boss ? 0 : [...Array(nests)].reduce((a, _, i) => a + nestPlan(L, i).need, 0), have = () => ents.filter(e => e.t === "ammo").length;
+      const coins = ents.filter(e => e.t === "coin"); for (const st of [3, 2, 1]) for (let i = 0; have() < sentries + 3 && i < coins.length; i += st) coins[i].t = "ammo";
       for (let c = 12; have() < sentries + 3 && c < x - 12; c += 5) { let r0 = 0; while (r0 < ROWS && map[r0][c] !== 1) r0++; if (r0 < ROWS && map[r0 - 1][c] === 0 && !ents.some(e => Math.abs(e.x - c * TS) < 20 && e.t !== "coin")) ents.push({ t: "ammo", x: c * TS + 4, y: (r0 - 3) * TS }); } }
     const cols = x;
     for (let y = 0; y < ROWS; y++) for (let c = 0; c < cols; c++) map[y][c] = map[y][c] || 0;
@@ -246,7 +246,7 @@ const PF = (() => {
   const keyMap = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ArrowUp: "up", KeyW: "up", Space: "jump", ArrowDown: "down", KeyS: "down", KeyE: "use", KeyJ: "fire", KeyX: "fire", KeyK: "duck", KeyC: "duck", Escape: "leave", KeyQ: "leave" };
   function onKey(e, down) {
     if (!S) return;
-    if (S.scope && (S.scope.nest.sentries.card || S.scope.intro)) { if (down && e.code === "Space") S.anyKey = true; if (e.code === "Space" || keyMap[e.code]) e.preventDefault(); if (!down && keyMap[e.code]) KEYS[keyMap[e.code]] = false; return; }   /* a key let go while a card is up still counts as let go */   /* SPACE closes the ridge report */
+    if (S.scope && cardUp(S.scope)) { if (down && e.code === "Space") S.anyKey = true; if (e.code === "Space" || keyMap[e.code]) e.preventDefault(); if (!down && keyMap[e.code]) KEYS[keyMap[e.code]] = false; return; }   /* a key let go while a card is up still counts as let go */   /* SPACE closes the ridge report */
     const k = keyMap[e.code]; if (!k) return;
     e.preventDefault();
     if (down && !KEYS[k]) KEYS[k + "P"] = true;
@@ -266,7 +266,7 @@ const PF = (() => {
       P: { x: first.x + 3, y: first.y - PH.h, vx: 0, vy: 0, ground: false, face: 1, inv: 0, boots: opts.kit.boots, cd: 0 },
       check: { x: first.x + 3, y: first.y - PH.h }, hearts: opts.kit.hearts, shield: opts.kit.shield ? 1 : 0, ammo: opts.kit.ammo, rounds: opts.kit.rounds,
       ents: G.ents.map((e, i) => Object.assign({ i, alive: true, vx: e.t === "walker" ? -(0.45 + 0.15 * opts.level.world) : 0, ph: i * 1.7 }, e)),
-      bolts: [], shells: [], scope: null, over: false, fire: [], invincible: !!opts.invincible, got: 0, streak: 0, flash: 0, hfx: [], stop: 0, shake: 0, incoming: [], splats: [], snipe: { score: 0, ko: 0, head: 0, shots: 0, hits: 0, best: 0, first: 0 }, arena: null, boss: null, waves: [], orbs: [], strikes: [], pops: [] };
+      bolts: [], shells: [], scope: null, over: false, fire: [], invincible: !!opts.invincible, got: 0, streak: 0, flash: 0, hfx: [], stop: 0, shake: 0, incoming: [], splats: [], snipe: { score: 0, ko: 0, head: 0, shots: 0, hits: 0, best: 0, first: 0 }, arena: null, boss: null, waves: [], orbs: [], strikes: [], pops: [], rockets: 0, boomRounds: 0, pip: null };
     S.totalAmmo = S.ents.filter(e => e.t === "ammo").length;
     S.ents.filter(e => e.t === "nest").forEach(e => { e.sentries = makeSentries(e); });
     G.gateOpen = {};
@@ -288,287 +288,23 @@ const PF = (() => {
   function hurt(why) {
     if (S.P.inv > 0 || S.invincible) return;
     if (S.shield) { S.shield = 0; S.P.inv = 90; msg("Shield saved you!", 80, "#9fe7ff"); beep(600, .1, "triangle"); return; }
-    S.hearts--; S.lost++; S.P.inv = 100; if (S.streak) msg("Bullet streak lost", 50, "#ffb3b3"); S.streak = 0; beep(140, .15); msg(why, 70, "#ffb3b3");
-    if (S.hearts <= 0) end(false);
+    S.hearts--; S.lost++; S.P.inv = S.scope ? 30 : 100; if (S.streak) msg("Bullet streak lost", 50, "#ffb3b3"); S.streak = 0; beep(140, .15); msg(why, 70, "#ffb3b3");
+    if (S.hearts <= 0) { if (S.scope) S.scope.lost = true; end(false); }
   }
   function end(win) {
     if (S.over) return; S.over = true;
-    const res = { win, coins: S.coins, lost: S.lost, hearts: S.hearts, got: S.got, totalAmmo: S.totalAmmo, snipe: snipeTotals() };
-    setTimeout(() => { const cb = S && S.opts.onEnd; stop(); cb && cb(res); }, win ? 900 : 700);
+    const res = { win, coins: S.coins, lost: S.lost, hearts: S.hearts, got: S.got, totalAmmo: S.totalAmmo, snipe: snipeTotals(), nest: !win && !!S.scope };
+    setTimeout(() => { const cb = S && S.opts.onEnd; stop(); cb && cb(res); }, win ? 900 : S.scope ? 1400 : 700);
     draw();
   }
   const pressed = k => { const v = KEYS[k + "P"]; KEYS[k + "P"] = false; return v; };
 
-  /* ---------- the sniper nest ---------- */
-  function makeSentries(nest) {
-    const w = S ? S.G.world : 1, boss = !!nest.boss;
-    const rocks = w >= 3 ? [80, 190, 300, 410] : [110, 240, 370];
-    const n = boss ? 1 : w === 1 ? 2 : w === 4 ? 4 : 3;
-    const ranges = w === 1 ? [100] : [100, 200, 300];
-    const list = [];
-    for (let i = 0; i < n; i++) list.push({ at: rocks[i % rocks.length], side: i % 2 ? -1 : 1, x: rocks[i % rocks.length], tx: rocks[i % rocks.length], state: "hide", st: 40 + i * 50, hp: boss ? 6 : 1, alive: true, range: boss ? 300 : ranges[(i + nest.id) % ranges.length], boss, rocks, hold: 60 + i * 40 });
-    return { list, rocks, ranges, n, wind: 0, min: boss ? 1 : w === 1 ? 2 : 3,
-      stat: { ko: 0, head: 0, shots: 0, hits: 0, streak: 0, best: 0, first: 0, score: 0, veh: 0 }, respawn: [], gate: false, card: null, chutes: [], veh: null, vehOff: boss || !!window.__noVeh };
-  }
-  /* a fresh sentry drops in at a rock nobody is using */
-  function spawnSentry(ss) {
-    const used = ss.list.filter(q => q.alive).map(q => q.at), free = ss.rocks.filter(r => !used.includes(r)), at = (free.length ? free : ss.rocks)[Math.floor(Math.random() * (free.length || ss.rocks.length))];
-    ss.list.push({ at, side: Math.random() < .5 ? -1 : 1, x: at, tx: at, state: "hide", st: 0, hp: 1, alive: true, range: ss.ranges[Math.floor(Math.random() * ss.ranges.length)], boss: false, rocks: ss.rocks, hold: 30 + Math.random() * 40 });
-  }
-  /* ---------- vehicles at the nests (our own pixel art): planes drop paratroopers, helicopters zoom in and fire,
-     tanks roll up behind the rocks and shell you. Each one down counts as a knockout and scores big. ---------- */
-  /* three hits (a tank's hatch counts double) and it blows up for mega points (David, Nov 2026) */
-  const VEH = { plane: { hp: 3, pts: 1000, name: "PLANE DESTROYED!" }, heli: { hp: 3, pts: 1500, name: "CHOPPER DESTROYED!" }, tank: { hp: 3, pts: 1500, name: "TANK DESTROYED!" } };
-  const vehKinds = w => w === 1 ? ["plane", "heli"] : ["plane", "heli", "tank"];
-  function spawnVeh(ss, kind) {
-    const w = S.G.world, dir = Math.random() < .5 ? 1 : -1, k = kind || vehKinds(w)[Math.floor(Math.random() * vehKinds(w).length)], x = dir > 0 ? -50 : VW + 50;
-    const v = { k, dir, x, hp: VEH[k].hp, st: 0, flash: 0 };
-    if (k === "plane") { v.y = 46 + Math.random() * 18; v.vx = dir * (1.5 + 0.15 * w); v.drops = [0, 1, 2].slice(0, w >= 3 ? 2 : 1).map(() => 110 + Math.random() * 260); }
-    if (k === "heli") { v.y = 96 + Math.random() * 24; v.hx = 120 + Math.random() * 240; v.state = "in"; }
-    if (k === "tank") { v.y = FAR - 2; v.hx = 100 + Math.random() * 280; v.state = "in"; v.shots = 0; }
-    ss.veh = v; msg({ plane: "A PLANE! Shoot the paratroopers before they land", heli: "CHOPPER INCOMING! Shoot it before it fires", tank: "A TANK! Hit the hatch on top for double damage" }[k], 110, "#ffd43b"); beep(180, .2, "sawtooth", .04);
-  }
-  function vehTick(ss) {
-    const w = S.G.world;
-    if (!ss.veh && !ss.vehOff) { if (ss.vt === undefined) ss.vt = 200 + Math.floor(Math.random() * 160); if (--ss.vt <= 0) { spawnVeh(ss); ss.vt = 420 - 40 * w + Math.floor(Math.random() * 220); } }
-    const v = ss.veh;
-    if (v) {
-      v.st++; if (v.flash > 0) v.flash--;
-      if (v.dead) { if (v.st > 6) ss.veh = null; }
-      else if (v.k === "plane") {
-        v.x += v.vx; v.drops = v.drops.filter(dx => { if ((v.dir > 0 && v.x >= dx) || (v.dir < 0 && v.x <= dx)) { ss.chutes.push({ x: v.x, y: v.y + 8, t: 0 }); beep(600, .05, "triangle"); return false; } return true; });
-        if (v.x < -60 || v.x > VW + 60) ss.veh = null;
-      } else if (v.k === "heli") {
-        if (v.state === "in") { v.x += v.dir * 3.2; if ((v.dir > 0 && v.x >= v.hx) || (v.dir < 0 && v.x <= v.hx)) { v.state = "hover"; v.st = 0; } }
-        else if (v.state === "hover") { v.y += Math.sin(v.st / 12) * 0.3; const aimAt = 50, fireAt = aimAt + 95 - 10 * w; v.aim = v.st >= aimAt && v.st < fireAt;
-          if (v.st === fireAt) { S.incoming.push({ x0: v.x - v.dir * 14, y0: v.y + 4, t: 0, dur: Math.max(26, 44 - 4 * w) }); beep(240, .08, "sawtooth"); S.hfx.push({ k: "muzzle", x: v.x - v.dir * 6, y: v.y, t: 0 }); }
-          if (v.st > fireAt + 40) { v.state = "out"; v.aim = false; } }
-        else { v.x += v.dir * 4; v.y -= 0.6; if (v.x < -60 || v.x > VW + 60) ss.veh = null; }
-      } else if (v.k === "tank") {
-        if (v.state === "in") { v.x += v.dir * (0.6 + 0.1 * w); if ((v.dir > 0 && v.x >= v.hx) || (v.dir < 0 && v.x <= v.hx)) { v.state = "fire"; v.st = 0; } }
-        else if (v.state === "fire") { const at = 70 + 110 * v.shots; v.aim = v.st >= at - 60 && v.st < at;
-          if (v.st === at) { v.shots++; S.incoming.push({ x0: v.x, y0: v.y - 14, t: 0, dur: Math.max(28, 48 - 4 * w) }); beep(70, .3, "sawtooth", .07); S.shake = 6; S.hfx.push({ k: "muzzle", x: v.x + 12, y: v.y - 16, t: 0 }); }
-          if (v.shots >= 2 && v.st > at + 50) { v.state = "out"; v.aim = false; v.dir = -v.dir; } }
-        else { v.x += v.dir * 1.2; if (v.x < -60 || v.x > VW + 60) ss.veh = null; }
-      }
-    }
-    /* paratroopers drift down; one that lands becomes a sentry behind the nearest rock */
-    for (const c of ss.chutes) { c.t++; c.y += 0.45 + 0.05 * w; c.x += Math.sin(c.t / 30) * 0.3;
-      if (c.y >= FAR - 26) { c.gone = true; const at = ss.rocks.slice().sort((a, b) => Math.abs(a - c.x) - Math.abs(b - c.x))[0]; ss.list.push({ at, side: c.x < at ? -1 : 1, x: c.x, tx: at + (c.x < at ? -36 : 36), state: "run", st: 0, hp: 1, alive: true, range: ss.ranges[0], boss: false, rocks: ss.rocks, hold: 40 }); msg("A paratrooper landed: one more sentry!", 70, "#ffb3b3"); } }
-    ss.chutes = ss.chutes.filter(c => !c.gone);
-  }
-  /* a shot at a vehicle or paratrooper (they are close: no bullet drop, but wind still counts) */
-  /* a big explosion: flash, fireball, shockwave, flying wreckage and smoke */
-  function boom(x, y, ground) {
-    const parts = [], blobs = [];
-    for (let i = 0; i < 18; i++) { const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 4; parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (ground ? 3 : 1.5), r: Math.random() * 6, s: 2 + Math.floor(Math.random() * 4) }); }
-    for (let i = 0; i < 7; i++) blobs.push([(Math.random() - .5) * 34, (Math.random() - .5) * 22 - (ground ? 8 : 0), 10 + Math.random() * 14]);
-    S.hfx.push({ k: "boom", x, y, parts, blobs, t: 0 });
-    S.stop = 10; S.shake = 22;
-    beep(60, .7, "sawtooth", .09); beep(90, .5, "square", .06); setTimeout(() => beep(45, .6, "sawtooth", .06), 120);
-  }
-  function vehHit(ss, x, y) {
-    const st = ss.stat, v = ss.veh;
-    for (const c of ss.chutes) if (x > c.x - 9 && x < c.x + 9 && y > c.y - 22 && y < c.y + 14) {
-      c.gone = true; const pts = 150 + (st.streak >= 2 ? 25 * (st.streak + 1) : 0); st.hits++; st.streak++; st.best = Math.max(st.best, st.streak); st.ko++; st.veh = (st.veh || 0) + 1; st.score += pts; S.coins += 2;
-      burst(c.x, c.y, "#ffd43b", 14); S.hfx.push({ k: "mark", x, y, head: false, t: 0 }, { k: "pop", x: c.x, y: c.y - 30, text: "SKY SHOT!", sub: `+${pts}`, c: "#74c0fc", t: 0 }); S.stop = 6; S.shake = 6; beep(988, .07, "triangle", .06); beep(1319, .12, "triangle", .05);
-      ss.chutes = ss.chutes.filter(q => !q.gone); return true;
-    }
-    if (!v || v.dead) return false;
-    const box = v.k === "plane" ? [v.x - 24, v.y - 8, v.x + 24, v.y + 8] : v.k === "heli" ? [v.x - 20, v.y - 12, v.x + 20, v.y + 10] : [v.x - 22, v.y - 27, v.x + 22, v.y];
-    if (!(x > box[0] && x < box[2] && y > box[1] && y < box[3])) return false;
-    const hatch = v.k === "tank" && y < v.y - 16 && Math.abs(x - v.x) < 7, dmg = hatch ? 2 : 1;
-    v.hp -= dmg; v.flash = 8; st.hits++; st.streak++; st.best = Math.max(st.best, st.streak); S.coins += 1;
-    let pts = hatch ? 100 : 50;
-    if (v.aim) { pts += 50; st.first++; v.aim = false; if (v.k === "heli") { v.state = "out"; } S.hfx.push({ k: "pop", x: v.x, y: v.y - 40, text: "SHOT FIRST! +50", c: "#8ce99a", t: -4 }); }
-    if (v.hp <= 0) { v.dead = true; v.st = 0; const mega = VEH[v.k].pts; st.ko++; st.veh = (st.veh || 0) + 1; st.boom = (st.boom || 0) + 1; S.coins += 10; st.score += mega;
-      boom(v.x, v.y - (v.k === "tank" ? 12 : 0), v.k === "tank");
-      S.hfx.push({ k: "pop", x: VW / 2, y: 70, text: "MEGA KILL!", sub: `+${mega}`, c: "#ff922b", t: -2, big: true }, { k: "pop", x: v.x, y: v.y - 30, text: VEH[v.k].name, c: "#fff3bf", t: -14 }); }
-    st.score += pts;
-    S.hfx.push({ k: "mark", x, y, head: hatch, t: 0 }, { k: "pop", x: v.x, y: v.y - 14, text: hatch ? "HATCH HIT! x2" : "HIT!", sub: `+${pts}`, c: hatch ? "#ff4d4d" : "#fff", t: 0 });
-    burst(x, y, "#ffd43b", 10); S.stop = 5; S.shake = Math.max(S.shake, 6); beep(784, .07, "triangle", .06);
-    return true;
-  }
-  function drawVeh(ctx, ss, layer) {
-    const v = ss.veh, f = v && v.flash > 0 && v.flash % 4 < 2, C = c => f ? "#fff" : c;
-    if (layer === "ground" && v && v.k === "tank") {
-      ctx.save(); ctx.translate(Math.round(v.x), Math.round(v.y)); if (v.dead) ctx.rotate(v.rot || 0); ctx.scale(v.dir, 1);
-      ctx.fillStyle = "#1b1b2f"; ctx.fillRect(-23, -11, 46, 11); ctx.fillStyle = C("#3d4a2a"); ctx.fillRect(-22, -10, 44, 9);
-      ctx.fillStyle = "#212529"; for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(-17 + i * 7, -4, 3, 0, 7); ctx.fill(); }
-      ctx.fillStyle = C("#5c6b3a"); ctx.fillRect(-20, -16, 40, 7); ctx.fillStyle = C("#6b7d44"); ctx.fillRect(-10, -22, 20, 7);
-      ctx.fillStyle = C("#4b5a30"); ctx.fillRect(8, -20, 18, 3); ctx.fillStyle = C("#ffd43b"); ctx.fillRect(-4, -25, 8, 3);   /* barrel and hatch */
-      ctx.restore();
-      if (v.aim) { ctx.fillStyle = S.t % 8 < 4 ? "#ff3b3b" : "#ffd43b"; ctx.fillRect(v.x + v.dir * 26 - 2, v.y - 21, 4, 4); }
-      return;
-    }
-    if (layer !== "sky") return;
-    for (const c of ss.chutes) {
-      const x = Math.round(c.x), y = Math.round(c.y);
-      ctx.fillStyle = "#1b1b2f"; ctx.beginPath(); ctx.arc(x, y - 14, 11, Math.PI, 0); ctx.fill();
-      for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? "#fff" : "#ff6b6b"; ctx.beginPath(); ctx.moveTo(x, y - 14); ctx.arc(x, y - 14, 10, Math.PI + i * Math.PI / 4, Math.PI + (i + 1) * Math.PI / 4); ctx.fill(); }
-      ctx.strokeStyle = "#ced4da"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - 10, y - 14); ctx.lineTo(x, y); ctx.moveTo(x + 10, y - 14); ctx.lineTo(x, y); ctx.stroke();
-      ctx.fillStyle = "#1b1b2f"; ctx.fillRect(x - 4, y - 1, 8, 13); ctx.fillStyle = "#2b8a3e"; ctx.fillRect(x - 3, y + 3, 6, 8); ctx.fillStyle = "#495057"; ctx.fillRect(x - 3, y, 6, 3);
-    }
-    if (!v || v.k === "tank") return;
-    ctx.save(); ctx.translate(Math.round(v.x), Math.round(v.y)); if (v.dead) ctx.rotate(v.rot || 0); ctx.scale(v.dir, 1);
-    if (v.k === "plane") {
-      ctx.fillStyle = "#1b1b2f"; ctx.fillRect(-25, -6, 50, 12); ctx.fillStyle = C("#7a8a96"); ctx.fillRect(-24, -5, 46, 10); ctx.fillStyle = C("#9aa9b5"); ctx.fillRect(-24, -5, 46, 3);
-      ctx.fillStyle = C("#5b6b78"); ctx.fillRect(-6, -2, 18, 4); ctx.fillRect(-26, -14, 8, 10); ctx.fillStyle = C("#e03131"); ctx.fillRect(-25, -13, 6, 3);
-      ctx.fillStyle = "#74c0fc"; ctx.fillRect(16, -3, 5, 3); ctx.fillStyle = "#adb5bd"; const p = S.t % 4 < 2; ctx.fillRect(24, p ? -9 : -2, 2, p ? 18 : 4);
-    } else {
-      ctx.fillStyle = "#1b1b2f"; ctx.fillRect(-16, -9, 30, 17); ctx.fillStyle = C("#3b5a3a"); ctx.fillRect(-15, -8, 28, 15); ctx.fillStyle = "#74c0fc"; ctx.fillRect(4, -6, 8, 7);
-      ctx.fillStyle = C("#2f4a2f"); ctx.fillRect(-34, -5, 20, 4); ctx.fillStyle = "#adb5bd"; ctx.fillRect(-36, -9 + (S.t % 4 < 2 ? 0 : 3), 3, 9);
-      ctx.fillStyle = "#495057"; ctx.fillRect(-12, 8, 22, 2); ctx.fillRect(-9, 6, 2, 3); ctx.fillRect(5, 6, 2, 3);
-      ctx.fillStyle = "#1b1b2f"; ctx.fillRect(-1, -13, 3, 4); const rw = 14 + 12 * Math.abs(Math.sin(S.t / 2)); ctx.fillStyle = "#ced4da"; ctx.fillRect(-rw, -14, rw * 2, 2);
-    }
-    ctx.restore();
-    if (v.aim && !v.dead) { const f2 = 2 + 2 * Math.abs(Math.sin(S.t / 3)); ctx.fillStyle = "#ff2b2b"; ctx.fillRect(v.x + v.dir * 14 - f2 * 2, v.y, f2 * 4, 2); ctx.fillRect(v.x + v.dir * 14 - 1, v.y + 1 - f2 * 2, 2, f2 * 4); }
-  }
-  /* the page draws the gear card and the ridge report over the canvas (modern cards with the item art); the canvas only dims */
-  const cardOut = (kind, data) => { if (S && S.opts.onCard) S.opts.onCard(kind, data); };
-  function gearInfo(sc) {
-    const ss = sc.nest.sentries, w = S.G.world, k = S.kit;
-    return { nest: sc.nest.id + 1, world: w, rounds: S.rounds, min: ss.min, steady: !!k.steady, hearts: S.hearts, shield: !!S.shield, boots: !!k.boots, wind: ss.wind ? ss.wind : null, dots: w >= 2,
-      threats: vehKinds(w) };
-  }
-  function dimOnly(ctx, t, n) { ctx.fillStyle = `rgba(5,8,20,${0.6 * Math.min(1, t / n)})`; ctx.fillRect(0, 0, VW, VH); }
-  /* the gear card before the shooting starts: what the briefing earned, and what each thing does */
-  function drawIntro(ctx, sc) {
-    if (S.opts.onCard) { sc.intro.t++; return dimOnly(ctx, sc.intro.t, 10); }
-    const it = sc.intro, ss = sc.nest.sentries, w = S.G.world, k = S.kit; it.t++; const g = Math.min(1, it.t / 10);
-    ctx.fillStyle = `rgba(5,8,20,${0.85 * g})`; ctx.fillRect(0, 0, VW, VH);
-    ctx.save(); ctx.translate(VW / 2, VH / 2); ctx.scale(0.7 + 0.3 * g, 0.7 + 0.3 * g); ctx.translate(-VW / 2, -VH / 2);
-    ctx.fillStyle = "#1b1b2f"; ctx.fillRect(26, 8, 428, 254); ctx.fillStyle = "#24305e"; ctx.fillRect(30, 12, 420, 246); ctx.fillStyle = "#ffd43b"; ctx.fillRect(30, 12, 420, 20);
-    txt(ctx, `SNIPER NEST ${sc.nest.id + 1}: YOUR GEAR`, VW / 2, 26, 11, "#1b1b2f");
-    const rows = [
-      ["◎", `SNIPER ROUNDS: ${S.rounds}`, true, `One shot each. Knock out ${ss.min} to open the gate, then keep going for a high score.`],
-      ["〰", `STEADY SCOPE: ${k.steady ? "ON" : "OFF"}`, k.steady, k.steady ? "Your crosshair sways half as much: easier to hit." : "Big sway. Get half the briefing right to earn it."],
-      ["❤", `HEARTS: ${S.hearts}${S.shield ? " + SHIELD" : ""}`, true, "Each enemy shot that hits costs one. Hold K to duck when you see a red glint."],
-      ["⤒", `BOOTS: ${k.boots ? "ON" : "OFF"}`, k.boots, k.boots ? "A second jump in mid-air on the way to the next nest." : "Get ¾ of the briefing right for double-jump boots."]];
-    if (w >= 2) rows.push(["⋮", "DROP DOTS", true, "Far targets: aim 1 dot high for 200 m, 2 dots for 300 m."]);
-    if (ss.wind) rows.push(["≋", `WIND: ${ss.wind > 0 ? "→".repeat(ss.wind) : "←".repeat(-ss.wind)}`, true, "Aim against the wind, one green dot per arrow."]);
-    rows.forEach(([ic, h, on, d], i) => { const y = 50 + i * 26, show = it.t > 6 + i * 5; if (!show) return;
-      txt(ctx, ic, 48, y + 4, 12, on ? "#ffd43b" : "#868e96", "left"); txt(ctx, h, 66, y, 10, on ? "#8ce99a" : "#adb5bd", "left"); txt(ctx, d, 66, y + 12, 8, "#dee2e6", "left"); });
-    const threats = ["SENTRIES"].concat(vehKinds(w).map(v => ({ plane: "PLANES + PARATROOPERS", heli: "HELICOPTERS", tank: "TANKS" }[v])));
-    if (it.t > 40) txt(ctx, `WATCH OUT FOR: ${threats.join(" · ")}`, VW / 2, 50 + rows.length * 26 + 4, 8, "#ffa8a8");
-    if (it.t > 20) txt(ctx, "Press SPACE to start shooting", VW / 2, 250, 10, S.t % 40 < 26 ? "#fff" : "#868e96");
-    ctx.restore();
-  }
-  function enterNest(n) {
-    if (S.rounds <= 0 && n.sentries.gate && !n.boss) { msg("Out of sniper rounds: grab gold bullets, then come back for a higher score", 140, "#ffd43b"); return; }
-    n.sentries.card = null;
-    for (const k in KEYS) KEYS[k] = false;
-    S.scope = { nest: n, x: 240, y: 150, cd: 0, duck: false, flash: 0, fx: 0, fy: 0, supply: 0, intro: !n.boss && !n.briefed && !window.__noIntro ? { t: 0 } : null };
-    n.briefed = true;
-    if (S.scope.intro) cardOut("gear", gearInfo(S.scope));
-    S.msgs = [];                                                        // the platform's messages would clutter the scope
-    msg(n.boss ? "BOSS: the Warden is on the far ridge!" : `SCORE ATTACK! Knock out ${n.sentries.min} to open the gate, then as many as your rounds allow`, 160, "#ffe066");
-    if (S.kit.steady && !S.tipSteady) { S.tipSteady = true; msg("STEADY SCOPE: half the sway, from your briefing", 140, "#8ce99a"); }
-    beep(500, .08, "triangle");
-  }
-  const sway = () => { const a = S.kit.steady ? 2.5 : 5.5; return [S.scope.x + a * Math.sin(S.t / 23), S.scope.y + a * 0.8 * Math.sin(S.t / 31 + 1)]; };
-  const FAR = 200, RW = 26, RH = 22;
-  const inRock = (sc, x, y) => sc.nest.sentries.rocks.some(r => y <= FAR + 4 && ((x - r) / RW) ** 2 + ((y - FAR) / RH) ** 2 < 1);
-  const sBox = s => { const k = s.boss ? 1.5 : 1, h = 30 * k; const up = s.state === "hide" ? 0 : s.state === "peek" ? 0.55 : 1; return { l: s.x - 7 * k, r: s.x + 7 * k, top: FAR - h * up, head: FAR - h * up + 10 * k, bot: FAR, vis: up > 0 }; };
-  function scopeFire() {
-    const sc = S.scope; if (sc.cd > 0) return;
-    if (S.rounds <= 0) { msg("Out of sniper rounds", 60, "#ffb3b3"); beep(90, .1); return; }
-    S.rounds--; sc.cd = 32; sc.flash = 6; beep(150, .1); beep(90, .08, "sawtooth"); const st = sc.nest.sentries.stat; st.shots++;
-    const [ax, ay] = sway(), w = sc.nest.sentries.wind;
-    /* where the shot lands: the closest visible sentry's range decides the drop */
-    let tgt = null, bd = 1e9;
-    for (const s of sc.nest.sentries.list) if (s.alive) { const d = Math.abs(s.x - ax); if (d < bd) { bd = d; tgt = s; } }
-    const drop = tgt ? (tgt.range / 100 - 1) * 8 : 0;
-    if (vehHit(sc.nest.sentries, ax + w * 8, ay)) { sc.fx = ax + w * 8; sc.fy = ay; return; }
-    const x = ax + w * 8, y = ay + drop; sc.fx = x; sc.fy = y;
-    if (inRock(sc, x, y)) { burst(x, y, "#c8c0b0"); msg("ROCK!", 30, "#ffd8a8"); st.streak = 0; return; }
-    for (const s of sc.nest.sentries.list) {
-      if (!s.alive) continue; const b = sBox(s); if (!b.vis) continue;
-      if (x >= b.l - 2 && x <= b.r + 2 && y >= b.top - 2 && y <= b.bot) {
-        const head = y <= b.head, dir = x < s.x ? 1 : -1; s.hp -= head ? 2 : 1; S.coins += head ? 3 : 1;
-        st.hits++; st.streak++; st.best = Math.max(st.best, st.streak);
-        let pts = 0;
-        if (s.state === "aim") { S.coins += 2; st.first++; pts += 50; S.hfx.push({ k: "pop", x: s.x, y: b.top - 46, text: "SHOT FIRST! +50", c: "#8ce99a", t: -4 }); }
-        burst(x, y, head ? "#ff3b3b" : "#ffd43b", head ? 18 : 12);
-        const willKo = s.hp <= 0;
-        pts += willKo ? (head ? 250 : 100) : 50; if (st.streak >= 3) pts += 25 * st.streak; st.score += pts;
-        if (willKo && !s.boss) { st.ko++; if (head) st.head++; } else if (head) st.head++;
-        S.hfx.push({ k: "mark", x, y, head, t: 0 }, { k: "pop", x: s.x, y: b.top - 12, text: head ? "HEADSHOT!" : "HIT!", sub: `+${pts}${st.streak >= 3 ? ` (STREAK x${st.streak})` : ""}`, c: head ? "#ff4d4d" : "#ffffff", t: 0 });
-        if (head) S.hfx.push({ k: "ring", x, y, t: 0 }, { k: "helmet", x: s.x, y: b.top, vx: dir * 1.4, vy: -3.2, t: 0, boss: s.boss });
-        S.stop = head ? 9 : 6; S.shake = head ? 10 : 6; s.flash = 9;
-        beep(head ? 1175 : 784, .07, "triangle", .06); beep(head ? 1760 : 1046, head ? .16 : .1, "triangle", .05);
-        if (s.hp <= 0) { s.alive = false; s.state = "ko"; s.koT = 0; s.koDir = dir; s.koHead = head; S.hfx.push({ k: "pop", x: s.x, y: b.top - 30, text: s.boss ? "THE WARDEN IS DOWN!" : "SENTRY DOWN!", c: "#9be15d", t: -10 }); }
-        else { s.hideIn = 10; }
-        const ss = sc.nest.sentries;
-        if (sc.nest.boss && !ss.list.some(q => q.alive)) { msg("BOSS DEFEATED!", 120, "#9be15d"); st.ko = 1; ss.card = cardFor(ss); setTimeout(() => { if (S) { S.scope = null; end(true); } }, 900); }
-        else if (!sc.nest.boss && s.hp <= 0) {
-          ss.respawn.push(70 + Math.floor(Math.random() * 50));
-          if (!ss.gate && st.ko >= ss.min) { ss.gate = true; const g = S.ents.find(e => e.t === "gate" && e.nest === sc.nest.id); if (g) S.G.gateOpen[g.col] = true; S.hfx.push({ k: "pop", x: VW / 2, y: 80, text: "GATE OPEN! NOW GO FOR A HIGH SCORE", c: "#9be15d", t: -8 }); beep(392, .1, "triangle"); beep(587, .15, "triangle"); }
-        }
-        return;
-      }
-    }
-    st.streak = 0; burst(x, Math.min(y, FAR + 30), "#c9b48a", 5); S.hfx.push({ k: "miss", x, y: Math.min(y, FAR + 20), t: 0 }); msg(y > ay + 1 || x !== ax ? "MISS: check the dots" : "MISS", 40);
-  }
-  function scopeTick() {
-    const sc = S.scope, w = S.G.world;
-    if (sc.intro) { const go = S.anyKey; S.anyKey = false; for (const k in KEYS) if (k.endsWith("P")) KEYS[k] = false; if (go && sc.intro.t > 12) { sc.intro = null; cardOut(null); for (const k in KEYS) KEYS[k] = false; beep(660, .08, "triangle"); } return; }   /* the gear card: nothing moves */
-    { const ss = sc.nest.sentries;                                             /* the ridge report: wait for SPACE, nothing else moves */
-      if (ss.card && !sc.nest.boss) { const any = S.anyKey; S.anyKey = false; for (const k in KEYS) if (k.endsWith("P")) KEYS[k] = false; if (any && ss.card.t > 20) { closeCard(); for (const k in KEYS) KEYS[k] = false; } return; } }
-    for (const b of S.incoming) {                                              /* bullets flying at you */
-      b.t++;
-      if (b.t === b.dur) {
-        if (sc.duck) { msg("WHOOSH! Ducked just in time", 60, "#9be15d"); beep(900, .05, "triangle"); S.hfx.push({ k: "whoosh", t: 0 }); }
-        else { const h0 = S.hearts; hurt("Sniped! When a bullet comes, hold K to duck"); S.hfx.push({ k: "ouch", t: 0, lost: S.hearts < h0 }); S.shake = 12; if (S.hearts < h0) splat(); }
-      }
-    }
-    S.incoming = S.incoming.filter(b => b.t < b.dur);
-    sc.duck = !!KEYS.duck;
-    if (!sc.duck) {
-      const v = 2.4; if (KEYS.left) sc.x -= v; if (KEYS.right) sc.x += v; if (KEYS.up || KEYS.jump) sc.y -= v; if (KEYS.down) sc.y += v;
-      sc.x = Math.max(16, Math.min(VW - 16, sc.x)); sc.y = Math.max(24, Math.min(VH - 30, sc.y));
-      if (pressed("fire")) scopeFire();
-    }
-    const ss = sc.nest.sentries;
-    if (pressed("leave") || pressed("use")) { if (sc.nest.boss) { S.scope = null; return; } ss.card = cardFor(ss); return; }
-    ss.respawn = ss.respawn.map(t => t - 1); while (ss.respawn.length && ss.respawn[0] <= 0) { ss.respawn.shift(); spawnSentry(ss); }
-    ss.list = ss.list.filter(q => q.alive || (q.koT || 0) < 100);
-    if (!sc.nest.boss) vehTick(ss);
-    /* out of rounds: the report card once the gate is open, a supply drop if not (never stuck) */
-    if (!sc.nest.boss && S.rounds <= 0 && sc.cd === 0 && !S.incoming.length && ss.gate) { ss.card = cardFor(ss); return; }
-    if (sc.cd > 0) sc.cd--; if (sc.flash > 0) sc.flash--;
-    if (S.rounds <= 0 && (sc.nest.boss || !ss.gate)) { if (++sc.supply === 300) { S.rounds += 2; msg("Supply drop: +2 sniper rounds (gather bullets to skip the wait)", 120, "#9be15d"); sc.supply = 0; } else if (sc.supply === 1) msg("Out of rounds: a supply drop is on its way…", 120, "#ffd43b"); }
-    for (const s of sc.nest.sentries.list) {
-      if (!s.alive) continue;
-      s.st++;
-      const glint = (s.boss ? 55 : 70) - 8 * w;
-      if (s.state === "aim") {
-        if (s.st >= glint + 25) {                                              /* the shot: a bullet you can see coming */
-          const b = sBox(s); S.incoming.push({ x0: s.x - 16, y0: b.top + 9, t: 0, dur: Math.max(18, 34 - 4 * w - (s.boss ? 4 : 0)) });
-          beep(220, .08, "sawtooth"); S.hfx.push({ k: "muzzle", x: s.x, y: b.top + 6, t: 0 });
-          s.state = "hide"; s.st = 0; s.hold = 35 + Math.random() * 40; s.x = s.at;
-        }
-        continue;
-      }
-      if (s.state === "run") { const sp = 0.6 + 0.25 * w + (s.boss ? 0.3 : 0); s.x += Math.sign(s.tx - s.x) * sp; if (Math.abs(s.tx - s.x) <= sp) { s.x = s.tx; s.state = "peek"; s.st = 0; s.hold = 50 + Math.random() * 50 - 5 * w; } continue; }
-      const out = () => { s.x = s.at + s.side * (s.boss ? 42 : 36); };
-      if (s.st < s.hold) continue;
-      const r = Math.random();
-      if (s.state === "hide") { s.side = Math.random() < 0.5 ? -1 : 1; out(); if (r < (s.boss ? 0.6 : 0.45) + 0.08 * w) { s.state = "aim"; s.st = 0; } else { s.state = "peek"; s.st = 0; s.hold = 45 + Math.random() * 40 - 5 * w; } }
-      else if (s.state === "peek") { if (r < 0.2 + 0.1 * w) { const o = s.rocks.filter(x => x !== s.at); s.at = o[Math.floor(Math.random() * o.length)]; s.tx = s.at + s.side * (s.boss ? 42 : 36); s.state = "run"; s.st = 0; } else { s.state = "hide"; s.st = 0; s.hold = 40 + Math.random() * 60; s.x = s.at; } }
-    }
-  }
-
+  /*__SNIPER__*/
   /* ---------- the main tick ---------- */
   function tick() {
     if (!S || S.over || S.paused) return;
     S.t++;
-    if (S.scope) {
-      S.hfx.forEach(f => { f.t++; if (f.k === "helmet") { f.x += f.vx; f.y += f.vy; f.vy += 0.25; } }); S.hfx = S.hfx.filter(f => f.t < (f.k === "pop" ? 70 : f.k === "helmet" ? 60 : f.k === "ouch" ? 50 : f.k === "boom" ? 60 : 26));
-      for (const q of S.scope.nest.sentries.list) { if (q.flash > 0) q.flash--; if (q.koT !== undefined) q.koT++; if (q.hideIn > 0 && --q.hideIn === 0 && q.alive) { q.state = "hide"; q.st = 0; q.hold = 30; q.x = q.at; } }
-      if (S.shake > 0) S.shake--;
-      if (S.stop > 0) { S.stop--; return; }                                               /* the freeze-frame on a hit */
-      scopeTick(); S.parts.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += .15; p.d--; }); S.parts = S.parts.filter(p => p.d > 0); S.msgs.forEach(m => m.d--); S.msgs = S.msgs.filter(m => m.d > 0); return; }
+    if (S.scope) { scopeFrame(); return; }
     const P = S.P, G = S.G;
     critterTick();
     if (S.shake > 0) S.shake--;
@@ -657,7 +393,7 @@ const PF = (() => {
       }
       else if (e.t === "crate" && hitP(12, 12)) { e.alive = false; const n = S.arena ? 5 : 3; S.ammo += n; msg(`+${n} blaster ammo`, 50, "#ffd43b"); beep(500, .06); }
       else if (e.t === "check" && !e.on && Math.abs(P.x - e.x) < 12) { e.on = true; S.check = { x: e.x + 2, y: e.y - PH.h }; msg("Checkpoint", 40, "#9be15d"); beep(540, .07, "triangle"); }
-      else if (e.t === "gate" && !G.gateOpen[e.col] && Math.abs(P.x + PH.w - e.x) < 3 && S.t % 90 === 0) msg("Laser gate locked: clear the sentries from the nest (▼ / E)", 90, "#ffb3b3");
+      else if (e.t === "gate" && !G.gateOpen[e.col] && Math.abs(P.x + PH.w - e.x) < 3 && S.t % 90 === 0) msg("Laser gate locked: win the sniper round at the nest (▼ / E)", 90, "#ffb3b3");
       else if (e.t === "goal" && Math.abs(P.x - e.x) < 12) { e.alive = false; msg("LEVEL CLEAR!", 120, "#9be15d"); beep(523, .1, "triangle"); beep(784, .2, "triangle"); end(true); return; }
     }
     /* shells from sentries left standing: they cover the stretch after their nest */
@@ -922,69 +658,6 @@ const PF = (() => {
     msg(`${L.icon} ${L.name}: ${L.what}`, 140, "#ffd43b"); beep(784, .1, "triangle"); beep(1175, .15, "triangle"); burst(S.P.x + 5, S.P.y, "#ffd43b", 16);
     return { before, after: { med: S.hearts, ammo: S.rounds, blaster: S.ammo }[key] };
   }
-  /* the ridge report: how this nest went, and whether it is a best */
-  function cardFor(ss) {
-    const st = ss.stat, acc = st.shots ? Math.round(100 * st.hits / st.shots) : 0;
-    const ridgeBest = S.opts.bestRidge || 0, isBest = st.score > ridgeBest && st.score > 0;
-    if (isBest) { S.newRidgeBest = st.score; beep(523, .1, "triangle"); beep(659, .1, "triangle"); beep(1046, .25, "triangle"); }
-    const m = mood(Object.assign({}, st, { acc, gate: ss.gate, min: ss.min }));
-    const c = Object.assign({}, st, { acc, isBest, ridgeBest, t: 0, mood: m, gate: ss.gate, min: ss.min, roast: pickOne(ROASTS[m]) });
-    cardOut("report", c);
-    return c;
-  }
-  function closeCard() { const ss = S.scope.nest.sentries; S.scope = null; ss.card = null; cardOut(null); if (!ss.gate) msg("The gate is still shut: come back with more rounds", 120, "#ffb3b3"); }
-  /* the level's sniper totals, added up from every nest once at the end (so nothing is counted twice) */
-  function snipeTotals() {
-    const t = { score: 0, ko: 0, head: 0, shots: 0, hits: 0, best: 0, first: 0, ridgeMax: 0 };
-    for (const n of S.ents.filter(e => e.t === "nest")) { const st = n.sentries.stat; for (const k of ["score", "ko", "head", "shots", "hits", "first", "veh"]) t[k] = (t[k] || 0) + (st[k] || 0); t.best = Math.max(t.best, st.best); t.ridgeMax = Math.max(t.ridgeMax, st.score); }
-    return t;
-  }
-  /* the commentator: a playful roast after every ridge, whether it went badly or well */
-  const ROASTS = {
-    none: ["You didn't fire a single shot. Very peaceful. Very strange.", "Zero shots. Are you a sniper or a bird-watcher?", "The rifle wants to know if it did something wrong."],
-    zero: ["Zero hits! The sentries are still laughing. Were you aiming at the clouds?", "Not one hit. The rocks say thanks for leaving them alone.", "Your bullets went on a holiday. Nobody knows where.", "Missed them all! Even the sentries felt sorry for you."],
-    shut: ["The gate's still shut and the sentries are doing a happy dance.", "Not enough knockouts to open the gate. The sentries say 'nice try, kiddo'."],
-    bad: ["That aim was so wobbly the scope got seasick.", "You hit more rocks than a landslide does.", "The sentries asked if you were shooting with your eyes shut.", "Some hits! Mostly misses. The misses are winning."],
-    ok: ["Half hits, half misses. Perfectly... medium.", "Not bad! Not great either. A solid 'meh' from the sentries.", "Some of your shots hit. The others are still flying somewhere."],
-    good: ["Okay, okay, you're good. Don't let it go to your head (your bullets did).", "Sharp shooting! The sentries want a rematch. And a hug.", "Nice! Your teacher would give that a sticker. A small one."],
-    veh: ["KABOOM! The pilots would like their vehicle back. In one piece, please.", "You knocked things out of the SKY. The pilots would like a word.", "Planes, choppers, tanks... is there anything you won't shoot?", "That tank had a very bad day. You're welcome, sentries."],
-    heads: ["So many headshots the sentries are ordering bigger helmets.", "Headshot after headshot. The helmet shop is sold out."],
-    perfect: ["Every shot hit! Did you bribe the sentries?", "100% accuracy. Now try being this accurate with your spelling.", "Perfect aim. The sentries have filed a complaint. It was ignored."] };
-  const pickOne = a => a[Math.floor(Math.random() * a.length)];
-  /* which kind of roast fits (the page shows a matching emoji) */
-  function mood(st) {
-    if (!st.shots) return "none";
-    if (!st.hits) return "zero";
-    if (st.gate === false && st.ko < st.min) return "shut";
-    if (st.acc >= 100 && st.hits >= 3) return "perfect";
-    if ((st.veh || 0) >= 2) return "veh";
-    if (st.head >= 3 && st.head >= st.ko / 2) return "heads";
-    return st.acc < 35 ? "bad" : st.acc < 65 ? "ok" : "good";
-  }
-  function roast(st) { return pickOne(ROASTS[mood(st)]); }
-  /* wrapped, centred text on the canvas */
-  function wrap(ctx, s, cx, y, w, size, c) {
-    ctx.font = `bold ${size}px "Courier New", monospace`; const words = s.split(" "), lines = []; let line = "";
-    for (const wd of words) { const t2 = line ? line + " " + wd : wd; if (ctx.measureText(t2).width > w && line) { lines.push(line); line = wd; } else line = t2; }
-    lines.push(line); lines.slice(0, 2).forEach((l, i) => txt(ctx, l, cx, y + i * (size + 2) - (lines.length > 1 ? 5 : 0), size, c));
-  }
-  function drawCard(ctx, c) {
-    if (S.opts.onCard) { c.t++; return dimOnly(ctx, c.t, 12); }
-    c.t++; const g = Math.min(1, c.t / 12);
-    ctx.fillStyle = `rgba(5,8,20,${0.8 * g})`; ctx.fillRect(0, 0, VW, VH);
-    ctx.save(); ctx.translate(VW / 2, VH / 2); ctx.scale(0.6 + 0.4 * g, 0.6 + 0.4 * g); ctx.translate(-VW / 2, -VH / 2);
-    ctx.fillStyle = "#1b1b2f"; ctx.fillRect(86, 34, 308, 206); ctx.fillStyle = "#2c335c"; ctx.fillRect(90, 38, 300, 198); ctx.fillStyle = "#ffd43b"; ctx.fillRect(90, 38, 300, 22);
-    txt(ctx, "RIDGE REPORT", VW / 2, 54, 12, "#1b1b2f");
-    const rows = [["KNOCKED OUT", c.ko], ["HEADSHOTS", c.head], ["VEHICLES + SKY SHOTS", c.veh || 0], ["SHOT FIRST", c.first], ["ACCURACY", c.acc + "%"], ["BEST STREAK", c.best]];
-    rows.forEach(([k, v], i) => { const show = c.t > 10 + i * 7; if (!show) return; txt(ctx, k, 110, 72 + i * 12, 9, "#ced4da", "left"); txt(ctx, String(v), 370, 72 + i * 12, 10, "#fff", "right"); });
-    if (c.t > 56) { txt(ctx, "SCORE", 110, 150, 11, "#ffd43b", "left"); txt(ctx, String(Math.min(c.score, Math.round(c.score * (c.t - 56) / 20))), 370, 152, 15, "#ffd43b", "right"); }
-    if (c.t > 66) { if (c.isBest) txt(ctx, c.t % 20 < 12 ? "NEW HIGH SCORE!" : "", VW / 2, 168, 12, "#ff922b"); else txt(ctx, `BEST ON THIS LEVEL: ${c.ridgeBest}`, VW / 2, 167, 8, "#adb5bd"); }
-    /* the commentator has something to say (playfully) */
-    if (c.t > 76) { const g2 = Math.min(1, (c.t - 76) / 8); ctx.globalAlpha = g2; ctx.fillStyle = "#ffd43b"; ctx.fillRect(100, 176, 280, 40); ctx.fillStyle = "#1b1b2f"; ctx.fillRect(102, 178, 276, 36);
-      wrap(ctx, c.roast, VW / 2, 192, 260, 10, "#fff3bf"); ctx.globalAlpha = 1; }
-    if (c.t > 20) txt(ctx, "Press SPACE to carry on", VW / 2, 230, 9, S.t % 40 < 26 ? "#fff" : "#868e96");
-    ctx.restore();
-  }
   /* every second beaten bot drops a bullet (the drop is decided by the bot, so it is the same each play) */
   function dropAmmo(e) { if (e.i % 2) return; const x = e.x + 3; S.ents.push({ t: "ammo", x, y: groundBelow(x) - 12, alive: true, i: S.ents.length, ph: 0 }); S.totalAmmo++; msg("It dropped a bullet!", 50, "#ffd43b"); }
   const groundBelow = x => { const c = Math.floor(x / TS); for (let r = 0; r < ROWS; r++) if (solidAt(S.G, c, r)) return r * TS; return ROWS * TS; };
@@ -1209,7 +882,7 @@ const PF = (() => {
       else if (e.t === "heart") { ctx.fillStyle = "#ff6b6b"; ctx.fillRect(x + 1, y + 2, 3, 3); ctx.fillRect(x + 6, y + 2, 3, 3); ctx.fillRect(x, y + 3, 10, 3); ctx.fillRect(x + 2, y + 6, 6, 2); ctx.fillRect(x + 4, y + 8, 2, 1); }
       else if (e.t === "ammo") { if (e.high) { ctx.fillStyle = "rgba(177,151,252,.35)"; ctx.fillRect(x - 5, y - 5, 17, 21); }
         const b = Math.round(2 * Math.sin(S.t / 9 + e.i)), gl = 0.35 + 0.25 * Math.sin(S.t / 6 + e.i); ctx.fillStyle = `rgba(255,212,59,${gl})`; ctx.fillRect(x - 3, y - 3 + b, 13, 17); ctx.fillStyle = "#1b1b2f"; ctx.fillRect(x, y - 1 + b, 7, 12); ctx.fillStyle = "#e8a33d"; ctx.fillRect(x + 1, y + 4 + b, 5, 6); ctx.fillStyle = "#ffd43b"; ctx.fillRect(x + 1, y + 4 + b, 2, 6); ctx.fillStyle = "#adb5bd"; ctx.fillRect(x + 2, y + b, 3, 4); ctx.fillStyle = "#e9ecef"; ctx.fillRect(x + 2, y + b, 1, 3); }
-      else if (e.t === "sign") { const n = S.ents.find(q => q.t === "nest" && q.id === e.nest), left = n && !n.sentries.gate ? n.sentries.min : 0; ctx.fillStyle = "#5a3a22"; ctx.fillRect(x + 10, y - 20, 3, 20); ctx.fillStyle = "#1b1b2f"; ctx.fillRect(x - 15, y - 44, 54, 25); ctx.fillStyle = left ? "#ffd43b" : "#8ce99a"; ctx.fillRect(x - 14, y - 43, 52, 23); txt(ctx, left ? "SNIPER NEST" : "GATE OPEN", x + 12, y - 34, 7, "#1b1b2f"); if (left) txt(ctx, `${left} KO FOR GATE`, x + 12, y - 24, 7, "#c92a2a"); }
+      else if (e.t === "sign") { const n = S.ents.find(q => q.t === "nest" && q.id === e.nest), left = n && !n.sentries.gate ? foesLeft(n.sentries) : 0; ctx.fillStyle = "#5a3a22"; ctx.fillRect(x + 10, y - 20, 3, 20); ctx.fillStyle = "#1b1b2f"; ctx.fillRect(x - 15, y - 44, 54, 25); ctx.fillStyle = left ? "#ffd43b" : "#8ce99a"; ctx.fillRect(x - 14, y - 43, 52, 23); txt(ctx, left ? "SNIPER NEST" : "GATE OPEN", x + 12, y - 34, 7, "#1b1b2f"); if (left) txt(ctx, `${left} TO KNOCK OUT`, x + 12, y - 24, 7, "#c92a2a"); }
       else if (e.t === "crate") { ctx.fillStyle = "#1b1b2f"; ctx.fillRect(x - 1, y - 1, 14, 14); ctx.fillStyle = "#c97a3e"; ctx.fillRect(x, y, 12, 12); ctx.fillStyle = "#ffd43b"; ctx.fillRect(x + 3, y + 4, 6, 4); }
       else if (e.t === "check") { ctx.fillStyle = "#5a3a22"; ctx.fillRect(x, y - 30, 2, 30); ctx.fillStyle = e.on ? "#40c057" : "#adb5bd"; ctx.fillRect(x + 2, y - 30, 12, 8); }
       else if (e.t === "gate") { if (!S.G.gateOpen[e.col]) { ctx.fillStyle = "#495057"; ctx.fillRect(x - 2, 0, 20, 6); ctx.fillRect(x - 2, y - 4, 20, 4); for (let k = 0; k < 3; k++) { ctx.fillStyle = (S.t + k * 5) % 14 < 7 ? "#ff3b3b" : "#ff8787"; ctx.fillRect(x + 2 + k * 5, 6, 2, y - 10); } } else { ctx.fillStyle = "#495057"; ctx.fillRect(x - 2, y - 4, 20, 4); } }
@@ -1246,7 +919,7 @@ const PF = (() => {
     if (S.shield) { txt(ctx, "◆SHIELD", x, 13, 9, "#9fe7ff", "left"); x += 56; }
     txt(ctx, `BLASTER ${S.ammo}`, x, 13, 9, "#9fe7ff", "left"); x += 76;
     if (S.flash > 0) { S.flash--; ctx.fillStyle = `rgba(255,212,59,${S.flash / 60})`; ctx.fillRect(x - 4, 1, need0() ? 118 : 74, 16); }
-    const near = S.ents.find(e => e.t === "nest" && !e.boss && e.x > S.P.x - 40 && e.x - S.P.x < 22 * TS && !e.sentries.gate), need = near ? near.sentries.min - near.sentries.stat.ko : 0;
+    const near = S.ents.find(e => e.t === "nest" && !e.boss && e.x > S.P.x - 40 && e.x - S.P.x < 22 * TS && !e.sentries.gate), need = near ? foesLeft(near.sentries) : 0;
     txt(ctx, `SNIPER ${S.rounds}${need ? ` · NEED ${need}` : ""}`, x, 13, 9, need && S.rounds < need ? "#ff8787" : "#ffd43b", "left"); x += need ? 118 : 74;
     if (S.streak % 3) { txt(ctx, "▮".repeat(S.streak % 3) + "▯".repeat(3 - S.streak % 3), x - 4, 13, 9, "#ffa94d", "left"); x += 30; }
     if (S.kit.boots) { txt(ctx, "BOOTS", x, 13, 9, "#b197fc", "left"); x += 44; }
@@ -1254,198 +927,28 @@ const PF = (() => {
     txt(ctx, `● ${S.coins}`, VW - 8, 13, 9, "#ffd43b", "right");
   }
   function messages() { S.msgs.slice(-2).forEach((m, i) => txt(S.ctx, m.t, VW / 2, 44 + i * 16, 11, m.c)); if (!S.scope) drawCritterWarn(S.ctx); }
-  function drawScope() {
-    const { ctx } = S, sc = S.scope, w = S.G.world, th = S.G.theme;
-    ctx.save(); if (S.shake > 0) ctx.translate(Math.round((Math.random() - .5) * S.shake), Math.round((Math.random() - .5) * S.shake));
-    const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, th.sky[0]); g.addColorStop(1, th.sky[1]); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
-    ctx.fillStyle = th.far; for (let x = 0; x < VW; x += 4) { const y = 120 + Math.round(16 * Math.sin(x / 40) + 8 * Math.sin(x / 13)); ctx.fillRect(x, y, 4, VH); }
-    ctx.fillStyle = th.top; ctx.fillRect(0, FAR - 6, VW, 4); ctx.fillStyle = th.dirt; ctx.fillRect(0, FAR - 2, VW, VH);
-    for (const s of sc.nest.sentries.list) {
-      if (!s.alive && s.state !== "ko") continue; const b = sBox(s); if (!b.vis && s.state !== "ko") continue;
-      const k = s.boss ? 1.5 : 1;
-      if (s.state === "ko") {
-        const a = Math.min(1, (s.koT || 0) / 16) * Math.PI / 2 * (s.koDir || 1), h = 30 * k, wd = 14 * k;
-        ctx.save(); ctx.translate(s.x, FAR); ctx.rotate(a);
-        ctx.fillStyle = "#1b1b2f"; ctx.fillRect(-wd / 2 - 1, -h - 1, wd + 2, h + 1);
-        ctx.fillStyle = s.boss ? "#7048e8" : "#2b8a3e"; ctx.fillRect(-wd / 2, -h + 10 * k, wd, h - 10 * k);
-        if (!s.koHead) { ctx.fillStyle = s.boss ? "#ffd43b" : "#495057"; ctx.fillRect(-wd / 2, -h, wd, 10 * k); }
-        else { ctx.fillStyle = "#f2c8a0"; ctx.fillRect(-wd / 2 + 2, -h + 2, wd - 4, 8 * k); }
-        ctx.restore();
-        const kt = s.koT || 0;
-        if (kt > 14 && kt < 80) for (let i = 0; i < 3; i++) { const an = kt / 8 + i * 2.1, sx = s.x + (s.koDir || 1) * 20 * k + Math.cos(an) * 9, sy = FAR - 12 + Math.sin(an) * 3; ctx.fillStyle = "#ffd43b"; ctx.fillRect(sx - 1, sy - 3, 2, 6); ctx.fillRect(sx - 3, sy - 1, 6, 2); }
-        continue;
-      }
-      ctx.fillStyle = "#1b1b2f"; ctx.fillRect(b.l - 1, b.top - 1, b.r - b.l + 2, b.bot - b.top + 1);
-      ctx.fillStyle = s.boss ? "#7048e8" : "#2b8a3e"; ctx.fillRect(b.l, b.head, b.r - b.l, b.bot - b.head);
-      ctx.fillStyle = s.boss ? "#ffd43b" : "#495057"; ctx.fillRect(b.l, b.top, b.r - b.l, b.head - b.top);
-      ctx.fillStyle = "#ff6b6b"; ctx.fillRect(b.l + 2, b.top + 4 * k, b.r - b.l - 4, 2 * k);
-      if (s.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${s.flash / 9})`; ctx.fillRect(b.l - 1, b.top - 1, b.r - b.l + 2, b.bot - b.top + 1); }
-      if (s.boss) { ctx.fillStyle = "#ffd43b"; ctx.fillRect(b.l + 1, b.top - 4, 3, 4); ctx.fillRect(s.x - 1, b.top - 6, 3, 6); ctx.fillRect(b.r - 4, b.top - 4, 3, 4); }
-      if (s.state === "aim") {
-        const gl = (s.boss ? 55 : 70) - 8 * S.G.world, left = Math.max(0, 1 - s.st / (gl + 25)), f = 3 + 2 * Math.abs(Math.sin(S.t / 4));
-        ctx.fillStyle = "#343a40"; ctx.fillRect(s.x - 16, b.top + 7, 14, 3);
-        ctx.fillStyle = "#ff2b2b"; ctx.fillRect(s.x - 16 - f * 2, b.top + 8, f * 4, 2); ctx.fillRect(s.x - 17, b.top + 8 - f * 2, 2, f * 4);
-        ctx.strokeStyle = `rgba(255,59,59,${0.5 + 0.5 * (1 - left)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(s.x - 16, b.top + 9, 6 + 26 * left, 0, 7); ctx.stroke();
-      }
-    }
-    drawVeh(ctx, sc.nest.sentries, "ground");
-    for (const r of sc.nest.sentries.rocks) { ctx.fillStyle = "#6f6a63"; ctx.beginPath(); ctx.ellipse(r, FAR + 2, RW, RH, 0, Math.PI, 0); ctx.fill(); ctx.fillStyle = "#8d877e"; ctx.beginPath(); ctx.ellipse(r - 5, FAR - 3, RW - 9, RH - 8, 0, Math.PI, 0); ctx.fill(); }
-    drawVeh(ctx, sc.nest.sentries, "sky");
-    ctx.fillStyle = "#3b2f25"; ctx.fillRect(0, 244, VW, VH - 244);
-    S.parts.forEach(p => { ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); });
-    drawIncoming(ctx, sc.duck);
-    if (sc.duck) {
-      ctx.fillStyle = "rgba(5,8,20,.35)"; ctx.fillRect(0, 0, VW, VH);
-      for (let i = 0; i < 9; i++) { const x = i * 56 - 10; ctx.fillStyle = "#1b1b2f"; ctx.fillRect(x - 1, 149, 60, 34); ctx.fillStyle = i % 2 ? "#a68a5b" : "#b89a68"; ctx.fillRect(x, 150, 58, 16); ctx.fillStyle = i % 2 ? "#b89a68" : "#a68a5b"; ctx.fillRect(x + 28, 166, 58, 16); }
-      ctx.fillStyle = "#6b5a3a"; ctx.fillRect(0, 182, VW, VH - 182);
-      txt(ctx, "DUCKING behind the sandbags (let go of K to aim)", VW / 2, 215, 10, "#fff3bf");
-    }
-    else {
-      const [x, y] = sway(), R = 64;
-      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VW, VH); ctx.arc(x, y, R, 0, Math.PI * 2, true); ctx.fillStyle = "rgba(5,8,20,.82)"; ctx.fill("evenodd"); ctx.restore();
-      ctx.strokeStyle = "#0d1330"; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.stroke();
-      ctx.fillStyle = "#e9f7ff"; ctx.fillRect(x - R + 4, y, R - 10, 1); ctx.fillRect(x + 6, y, R - 10, 1); ctx.fillRect(x, y - R + 4, 1, R - 10); ctx.fillRect(x, y + 6, 1, R - 10);
-      if (w >= 2) for (let d = 1; d <= 3; d++) { ctx.fillStyle = "#ffd43b"; ctx.fillRect(x - 1, y + d * 8 - 1, 3, 3); }     /* drop dots below the centre */
-      /* (no wind dots: David asked to drop the wind) */
-      ctx.fillStyle = "#ff3b3b"; ctx.fillRect(x - 1, y - 1, 2, 2);
-      if (sc.flash > 0) { ctx.fillStyle = `rgba(255,243,160,${sc.flash / 7})`; ctx.beginPath(); ctx.arc(sc.fx, sc.fy, 9 - sc.flash, 0, 7); ctx.fill(); }
-      /* the rangefinder reads the closest visible sentry */
-      const near = sc.nest.sentries.list.filter(s => s.alive && sBox(s).vis).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
-      if (w >= 2 && near && Math.abs(near.x - x) < 50) { const d = near.range / 100 - 1; txt(ctx, `RANGE ${near.range} m: ${d ? `aim ${d} dot${d > 1 ? "s" : ""} HIGH` : "aim dead on"}`, x, y - R - 6, 9, "#ffd43b"); }
-      if (sc.cd > 0) txt(ctx, "RELOADING", x, y + R + 12, 9, "#ffd43b");
-    }
-    hitFx(ctx);
-    ctx.restore();
-    drawSplats(ctx); drawHealth(ctx);
-    if (sc.nest.sentries.card) { drawCard(ctx, sc.nest.sentries.card); return; }
-    if (sc.intro) { drawIntro(ctx, sc); return; }
-    const wind = sc.nest.sentries.wind;
-    ctx.fillStyle = "rgba(10,12,30,.7)"; ctx.fillRect(0, 0, VW, 18);
-    txt(ctx, `SNIPER ${S.rounds}`, 8, 13, 9, "#ffd43b", "left");
-    const ouch = S.hfx.find(f => f.k === "ouch" && f.lost);
-    if (ouch) { const t = ouch.t; ctx.fillStyle = `rgba(255,107,107,${1 - t / 50})`; ctx.fillRect(90 + S.hearts * 10 + Math.min(t, 20) * 0.3, 6 + t * 0.8, 7, 6); }
-    if (S.shield) txt(ctx, "◆", 160, 13, 9, "#9fe7ff", "left");
-    const sst = sc.nest.sentries.stat, need = Math.max(0, sc.nest.sentries.min - sst.ko);
-    txt(ctx, sc.nest.boss ? `WARDEN ${"■".repeat(Math.max(0, sc.nest.sentries.list[0].hp))}` : `KO ${sst.ko}${sst.head ? ` · HEAD ${sst.head}` : ""} · SCORE ${sst.score}${need ? ` · GATE: ${need} MORE` : " · GATE ✓"}`, VW / 2, 13, 9, "#fff");
-    if (wind) txt(ctx, `WIND ${wind > 0 ? "→".repeat(wind) : "←".repeat(-wind)} ${Math.abs(wind)}: aim ${Math.abs(wind)} dot${Math.abs(wind) > 1 ? "s" : ""} ${wind > 0 ? "LEFT" : "RIGHT"}`, VW - 8, 13, 9, "#8ce99a", "right");
-    const glint = sc.nest.sentries.list.some(s => s.alive && s.state === "aim");
-    if (glint && !sc.duck && !S.incoming.length) txt(ctx, "RED GLINT: SHOOT THEM FIRST, OR GET READY TO DUCK (K)", VW / 2, 36, 10, "#ff6b6b");
-    txt(ctx, "J fire · K duck · E leave", VW / 2, VH - 8, 9, "#ced4da");
-    messages();
-  }
-  /* cartoon blood splats across the scope when a sniper hits you: blobs and droplets that drip down and fade */
-  function splat() {
-    for (let i = 0; i < 3; i++) {
-      const x = 60 + Math.random() * (VW - 120), y = 40 + Math.random() * (VH - 120), r = 14 + Math.random() * 16, drops = [];
-      for (let k = 0; k < 7; k++) { const a = Math.random() * 7, d = r * (0.9 + Math.random() * 0.9); drops.push([Math.cos(a) * d, Math.sin(a) * d, 2 + Math.random() * 5]); }
-      S.splats.push({ x, y, r, drops, drip: [[-r * 0.4, 0], [r * 0.1, 0], [r * 0.5, 0]].map(([dx]) => ({ dx, len: 0, sp: 0.3 + Math.random() * 0.5 })), t: 0 });
-    }
-  }
-  function drawSplats(ctx) {
-    for (const p of S.splats) {
-      p.t++; const a = p.t < 90 ? 0.85 : Math.max(0, 0.85 - (p.t - 90) / 70); if (a <= 0) continue;
-      ctx.fillStyle = `rgba(150,0,10,${a})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
-      ctx.fillStyle = `rgba(190,10,20,${a})`; ctx.beginPath(); ctx.arc(p.x - p.r * 0.2, p.y - p.r * 0.2, p.r * 0.6, 0, 7); ctx.fill();
-      for (const [dx, dy, rr] of p.drops) { ctx.fillStyle = `rgba(150,0,10,${a})`; ctx.beginPath(); ctx.arc(p.x + dx, p.y + dy, rr, 0, 7); ctx.fill(); }
-      for (const d of p.drip) { d.len = Math.min(60, d.len + d.sp); ctx.fillStyle = `rgba(150,0,10,${a})`; ctx.fillRect(p.x + d.dx - 2, p.y, 4, p.r * 0.6 + d.len); ctx.beginPath(); ctx.arc(p.x + d.dx, p.y + p.r * 0.6 + d.len, 3, 0, 7); ctx.fill(); }
-    }
-    S.splats = S.splats.filter(p => p.t < 160);
-  }
-  /* a clear health bar along the bottom of the scope: big hearts, the lost one shatters, low health pulses */
-  function drawHealth(ctx) {
-    const n = S.hearts, max = Math.max(n, S.kit.hearts || n), x0 = 12, y0 = VH - 34, ouch = S.hfx.find(f => f.k === "ouch" && f.lost);
-    ctx.fillStyle = "rgba(10,12,30,.8)"; ctx.fillRect(x0 - 6, y0 - 6, 28 + max * 20, 30);
-    txt(ctx, "HEALTH", x0, y0 + 13, 8, "#ff8787", "left");
-    const heart = (x, y, c) => { ctx.fillStyle = "#1b1b2f"; ctx.fillRect(x, y + 2, 16, 9); ctx.fillRect(x + 2, y, 5, 13); ctx.fillRect(x + 9, y, 5, 13); ctx.fillRect(x + 4, y + 12, 8, 3); ctx.fillStyle = c; ctx.fillRect(x + 1, y + 3, 14, 7); ctx.fillRect(x + 3, y + 1, 3, 11); ctx.fillRect(x + 10, y + 1, 3, 11); ctx.fillRect(x + 5, y + 10, 6, 3); };
-    for (let i = 0; i < max; i++) heart(x0 + 44 + i * 20, y0, i < n ? "#ff4d4d" : "#495057");
-    if (ouch && ouch.t < 40) { const t = ouch.t, x = x0 + 44 + n * 20; ctx.fillStyle = `rgba(255,77,77,${1 - t / 40})`; ctx.fillRect(x - t * 0.6, y0 + t * 0.9, 7, 7); ctx.fillRect(x + 9 + t * 0.6, y0 + t * 0.7, 7, 7); }
-    if (n === 1) { const p = 0.35 + 0.25 * Math.sin(S.t / 6); ctx.strokeStyle = `rgba(255,0,0,${p})`; ctx.lineWidth = 10; ctx.strokeRect(5, 5, VW - 10, VH - 10); txt(ctx, "LOW HEALTH!", VW - 70, y0 + 13, 10, S.t % 20 < 12 ? "#ff4d4d" : "#fff"); }
-  }
-  /* the hit effects: a hit marker (an X of four strokes round the impact), a burst ring on a headshot,
-     a flying helmet, a puff for a miss, and big pop-up words that grow in, float up and fade */
-  /* a bullet coming at you: a bright tracer that grows as it gets closer; over your head if you duck */
-  function drawIncoming(ctx, duck) {
-    for (const b of S.incoming) {
-      const p = b.t / b.dur, tx = VW / 2, ty = duck ? 110 : VH / 2 + 30, x = b.x0 + (tx - b.x0) * p, y = b.y0 + (ty - b.y0) * p, r = 2 + 10 * p * p, q = Math.max(0, p - 0.25);
-      ctx.strokeStyle = `rgba(255,170,60,${0.3 + 0.5 * p})`; ctx.lineWidth = Math.max(1, r * 0.6); ctx.beginPath(); ctx.moveTo(b.x0 + (tx - b.x0) * q, b.y0 + (ty - b.y0) * q); ctx.lineTo(x, y); ctx.stroke();
-      ctx.fillStyle = "#fff3bf"; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.fillStyle = "#ff922b"; ctx.beginPath(); ctx.arc(x, y, r * 0.6, 0, 7); ctx.fill();
-      if (!duck && p > 0.3) txt(ctx, "INCOMING! HOLD K TO DUCK", VW / 2, 60, 13, S.t % 10 < 5 ? "#ff6b6b" : "#fff");
-    }
-  }
-  function hitFx(ctx) {
-    for (const f of S.hfx) {
-      if (f.k === "muzzle") { const a = 1 - f.t / 26; ctx.fillStyle = `rgba(255,212,59,${a})`; ctx.beginPath(); ctx.arc(f.x - 18, f.y + 3, Math.max(1, 6 - f.t * 0.15), 0, 7); ctx.fill(); continue; }
-      if (f.k === "whoosh") { const a = 1 - f.t / 26; ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(VW / 2 - 60 + f.t * 6, 100 + i * 8); ctx.lineTo(VW / 2 - 20 + f.t * 6, 100 + i * 8); ctx.stroke(); } continue; }
-      if (f.k === "ouch") {
-        const a = 1 - f.t / 50; ctx.fillStyle = f.lost ? `rgba(255,0,0,${0.45 * a})` : `rgba(80,180,255,${0.35 * a})`; ctx.fillRect(0, 0, VW, VH);
-        ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 2; const cx = VW / 2 + 30, cy = VH / 2 + 20;
-        for (const [dx, dy] of [[40, -30], [-50, -10], [20, 45], [-30, 35], [55, 15]]) { ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + dx * 0.5, cy + dy * 0.6); ctx.lineTo(cx + dx, cy + dy); ctx.stroke(); }
-        if (f.lost) { const g = f.t < 6 ? 1.6 - f.t * 0.1 : 1; txt(ctx, "-1 HEART", VW / 2, VH / 2 - 10 - Math.min(f.t, 30) * 0.6, Math.round(20 * g), "#ff6b6b"); }
-        else txt(ctx, "SHIELD BLOCKED IT", VW / 2, VH / 2 - 10, 14, "#9fe7ff");
-        continue;
-      }
-      if (f.k === "mark") {
-        const p = Math.min(1, f.t / 4), g = 4 + 8 * p, L = 7, a = f.t < 14 ? 1 : 1 - (f.t - 14) / 12;
-        ctx.strokeStyle = `rgba(${f.head ? "255,59,59" : "255,255,255"},${a})`; ctx.lineWidth = f.head ? 3 : 2;
-        for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { ctx.beginPath(); ctx.moveTo(f.x + dx * g, f.y + dy * g); ctx.lineTo(f.x + dx * (g + L), f.y + dy * (g + L)); ctx.stroke(); }
-      } else if (f.k === "boom") {
-        const t = f.t;
-        if (t < 5) { ctx.fillStyle = `rgba(255,250,220,${0.75 - t * 0.14})`; ctx.fillRect(0, 0, VW, VH); }
-        const ra = Math.max(0, 1 - t / 22); ctx.strokeStyle = `rgba(255,236,170,${ra})`; ctx.lineWidth = 4 - 3 * (t / 22); ctx.beginPath(); ctx.arc(f.x, f.y, 10 + t * 5, 0, 7); ctx.stroke();
-        const grow = Math.min(1, t / 6), fade = t < 16 ? 1 : Math.max(0, 1 - (t - 16) / 40);
-        for (const [dx, dy, r] of f.blobs) { const rr = r * grow * (1 + t * 0.02), yy = f.y + dy - Math.max(0, t - 16) * 0.6;
-          if (t > 14) { ctx.fillStyle = `rgba(60,60,70,${0.6 * fade})`; ctx.beginPath(); ctx.arc(f.x + dx, yy, rr * 1.2, 0, 7); ctx.fill(); }
-          if (t < 26) { ctx.fillStyle = t < 8 ? "#fff3bf" : t < 14 ? "#ffd43b" : "#ff922b"; ctx.globalAlpha = Math.max(0, 1 - t / 26); ctx.beginPath(); ctx.arc(f.x + dx, f.y + dy, rr, 0, 7); ctx.fill();
-            ctx.fillStyle = "#e8590c"; ctx.beginPath(); ctx.arc(f.x + dx, f.y + dy, rr * 0.55, 0, 7); ctx.fill(); ctx.globalAlpha = 1; } }
-        for (const q of f.parts) { if (f.t !== q.lt) { q.lt = f.t; q.x += q.vx; q.y += q.vy; q.vy += 0.2; q.r += 0.3; }
-          ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.r); ctx.fillStyle = "#1b1b2f"; ctx.fillRect(-q.s / 2 - 1, -q.s / 2 - 1, q.s + 2, q.s + 2); ctx.fillStyle = t < 20 ? "#ffa94d" : "#495057"; ctx.fillRect(-q.s / 2, -q.s / 2, q.s, q.s); ctx.restore(); }
-      } else if (f.k === "ring") {
-        const r = 6 + f.t * 2.2, a = 1 - f.t / 26; ctx.strokeStyle = `rgba(255,212,59,${a})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, 7); ctx.stroke();
-      } else if (f.k === "helmet") {
-        ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.t * 0.35); ctx.fillStyle = "#1b1b2f"; ctx.fillRect(-8, -5, 16, 10); ctx.fillStyle = f.boss ? "#ffd43b" : "#495057"; ctx.fillRect(-7, -4, 14, 8); ctx.fillStyle = "#ff6b6b"; ctx.fillRect(-5, 0, 10, 2); ctx.restore();
-      } else if (f.k === "miss") {
-        const a = 1 - f.t / 26; ctx.fillStyle = `rgba(201,180,138,${a})`; for (let i = 0; i < 5; i++) ctx.fillRect(f.x - 6 + i * 3, f.y - f.t * 0.4 - (i % 2) * 3, 3, 3);
-      } else if (f.k === "pop" && f.t >= 0) {
-        const grow = f.t < 6 ? 1.8 - f.t * 0.13 : 1, a = f.t < 50 ? 1 : 1 - (f.t - 50) / 20, y = f.y - Math.min(f.t, 40) * 0.5;
-        ctx.globalAlpha = Math.max(0, a); txt(ctx, f.text, Math.max(70, Math.min(VW - 70, f.x)), Math.max(40, y), Math.round((f.big ? 26 : 15) * grow), f.c); if (f.sub) txt(ctx, f.sub, Math.max(70, Math.min(VW - 70, f.x)), Math.max(40, y) + 14, 9, "#ffd43b"); ctx.globalAlpha = 1;
-      }
-    }
-  }
   /* test hooks: used only by tools/check_game4.js */
   const hook = {
+    ...snipeHook,
     state: () => S && { x: S.P.x, y: S.P.y, hearts: S.hearts, ammo: S.ammo, rounds: S.rounds, coins: S.coins, scope: !!S.scope, sy: S.scope ? S.scope.y : null, over: S.over, cols: S.G.cols, shield: S.shield, check: S.check },
     teleport: (col) => { if (!S) return; const c = Math.max(0, Math.min(S.G.cols - 1, col)); let r = 0; while (r < ROWS && !solidAt(S.G, c, r)) r++; S.P.x = c * TS + 3; S.P.y = r * TS - PH.h; S.P.vx = S.P.vy = 0; },
-    nests: () => S ? S.ents.filter(e => e.t === "nest").map(e => ({ x: e.x, boss: !!e.boss, alive: e.sentries.list.filter(s => s.alive).length, ko: e.sentries.stat.ko, score: e.sentries.stat.score, min: e.sentries.min, gate: e.sentries.gate, card: !!e.sentries.card })) : [],
-    snipe: () => S && snipeTotals(),
-    quiet: () => { if (!S || !S.scope) return; const ss = S.scope.nest.sentries; ss.respawn = []; S.incoming = []; ss.list.forEach((q, i) => { if (i && q.alive) { q.state = "hide"; q.st = 0; q.hold = 99999; } }); },
-    exitScope: () => { if (S && S.scope) { S.scope.nest.sentries.card = null; S.scope = null; cardOut(null); } },
     gates: () => S ? S.ents.filter(e => e.t === "gate").map(e => ({ col: e.col, nest: e.nest, open: !!S.G.gateOpen[e.col] })) : [],
     setRounds: n => { if (S) S.rounds = n; },
-    fx: () => S ? S.hfx.map(f => f.k + (f.head ? "-head" : "")) : [],
     critter: (k, dir) => { if (!S) return null; if (k === "onHero") { if (S.critter) { S.critter.x = S.P.x + PH.w / 2; S.critter.y = S.P.y + PH.h; S.critter.vy = 0; } return null; } if (k) spawnCritter(k, dir); const c = S.critter; return S.critWarn ? { warn: S.critWarn.k } : c && { k: c.k, x: c.x, y: c.y, dir: c.dir, hit: c.hit }; },
     toChest: () => { if (!S) return false; const c = S.ents.find(e => e.t === "chest" && !e.opened); if (!c) return false; S.P.x = c.x; S.P.y = c.y - 4; S.P.vx = S.P.vy = 0; return true; },
     chests: () => S ? S.ents.filter(e => e.t === "chest").map(e => e.opened || "closed") : [], paused: () => !!(S && S.paused), splats: () => S ? S.splats.length : 0,
-    incoming: () => S ? S.incoming.length : 0,
-    forceAim: () => { if (!S || !S.scope) return; const s = S.scope.nest.sentries.list.find(q => q.alive); if (s) { s.x = s.at + s.side * (s.boss ? 42 : 36); s.state = "aim"; s.st = 0; s.hold = 9999; } },
     kit: () => S && Object.assign({}, S.kit, { boots: !!S.P.boots, shield: S.shield, hearts: S.hearts, rounds: S.rounds, ammo: S.ammo }),
     ammo: () => S ? S.ents.filter(e => e.t === "ammo" && e.alive).map(e => ({ x: e.x, y: e.y })) : [],
     grab: () => { if (!S) return; const a = S.ents.find(e => e.t === "ammo" && e.alive); if (a) { S.P.x = a.x - 1; S.P.y = a.y - 2; S.P.vx = S.P.vy = 0; } },
-    aimAt: (i, part = "body") => { if (!S || !S.scope) return false; const s = S.scope.nest.sentries.list.filter(q => q.alive)[i || 0]; if (!s) return false; s.state = "peek"; s.st = 0; s.hold = 9999; s.hideIn = 0; s.x = s.at + s.side * (s.boss ? 42 : 36); S.stop = 0; const b = sBox(s), drop = (s.range / 100 - 1) * 8, w = S.scope.nest.sentries.wind, a = S.kit.steady ? 2.5 : 5.5; const tx = s.x - w * 8, ty = (part === "head" ? (b.top + b.head) / 2 : (b.head + b.bot) / 2) - drop; S.scope.x = tx - a * Math.sin((S.t + 1) / 23); S.scope.y = ty - a * 0.8 * Math.sin((S.t + 1) / 31 + 1); S.scope.cd = 0; return true; },
     fire: () => { if (S && S.scope) { S.scope.cd = 0; KEYS.fireP = true; } else if (S) KEYS.fireP = true; },
-    key: (k, down) => { if (S && S.scope && (S.scope.nest.sentries.card || S.scope.intro)) { if (down && k === "jump") S.anyKey = true; if (!down) KEYS[k] = false; return; } KEYS[k] = down; if (down) KEYS[k + "P"] = true; },
-    tap: () => { if (S && S.scope && (S.scope.nest.sentries.card || S.scope.intro)) S.anyKey = true; },
+    key: (k, down) => { if (S && S.scope && cardUp(S.scope)) { if (down && k === "jump") S.anyKey = true; if (!down) KEYS[k] = false; return; } KEYS[k] = down; if (down) KEYS[k + "P"] = true; },
+    tap: () => { if (S && S.scope && cardUp(S.scope)) S.anyKey = true; },
     /* the boss */
     toArena: () => { if (!S) return false; const a = S.ents.find(e => e.t === "arena"); if (!a) return false; S.P.x = a.x + 4 * TS; S.P.y = a.y - PH.h; S.P.vx = S.P.vy = 0; return true; },
     boss: () => S && S.boss && { hp: S.boss.hp, max: S.boss.max, phase: S.boss.phase, state: S.boss.state, core: S.boss.core, ball: S.boss.ball, x: S.boss.x, name: S.boss.info.name, waves: S.waves.length, orbs: S.orbs.length },
     /* the new platform pieces */
     pieces: () => S && { movers: S.ents.filter(e => e.t === "mover").map(e => ({ x: e.x, y: e.y, wd: e.wd })), springs: (() => { const o = []; for (let r = 0; r < ROWS; r++) for (let c = 0; c < S.G.cols; c++) if (S.G.map[r][c] === 5) o.push([c, r]); return o; })(), crumbles: (() => { const o = []; for (let r = 0; r < ROWS; r++) for (let c = 0; c < S.G.cols; c++) if (S.G.map[r][c] === 6) o.push([c, r, !!(S.G.broken && S.G.broken[c + "," + r])]); return o; })() },
     place: (x, y) => { if (!S) return; S.P.x = x; S.P.y = y; S.P.vx = S.P.vy = 0; S.P.onMover = null; },
-    /* nests: the gear card and the vehicles */
-    intro: () => !!(S && S.scope && S.scope.intro),
-    spawnVeh: k => { if (S && S.scope) { const ss = S.scope.nest.sentries; spawnVeh(ss, k); if (k === "plane") ss.veh.drops = [VW / 2]; } },
-    vehicles: () => S && S.scope && { veh: S.scope.nest.sentries.veh && { k: S.scope.nest.sentries.veh.k, hp: S.scope.nest.sentries.veh.hp, dead: !!S.scope.nest.sentries.veh.dead, x: S.scope.nest.sentries.veh.x, y: S.scope.nest.sentries.veh.y, state: S.scope.nest.sentries.veh.state }, chutes: S.scope.nest.sentries.chutes.map(c => ({ x: c.x, y: c.y })), stat: Object.assign({}, S.scope.nest.sentries.stat) },
-    vehOff: on => { if (S && S.scope) S.scope.nest.sentries.vehOff = on; },
-    aimPoint: (x, y) => { if (!S || !S.scope) return; const w = S.scope.nest.sentries.wind, a = S.kit.steady ? 2.5 : 5.5; S.stop = 0; S.scope.x = x - w * 8 - a * Math.sin((S.t + 1) / 23); S.scope.y = y - a * 0.8 * Math.sin((S.t + 1) / 31 + 1); S.scope.cd = 0; },
     bossDo: st => { if (S && S.boss) { S.boss.state = st; S.boss.st = 0; } },
     bossHp: n => { if (S && S.boss) S.boss.hp = n; },
     stompBoss: () => { if (!S || !S.boss) return; const B = S.boss, b = bossBox(B); S.P.x = B.x + BW / 2 - PH.w / 2; S.P.y = b.top - PH.h - 4; S.P.vy = 2; S.P.vx = 0; },
@@ -1575,5 +1078,5 @@ const PF = (() => {
     if (T.flash) { ctx.fillStyle = `rgba(255,255,255,${T.flash / 16})`; ctx.fillRect(0, 0, VW, VH); }
     if (T.go) { ctx.fillStyle = `rgba(255,255,255,${Math.min(1, T.go / 30)})`; ctx.fillRect(0, 0, VW, VH); }
   }
-  return { start, stop, gen, reach, step, hook, THEMES, LOOT, roast, mood, BIOMES, biomeOf, title, titleGo, titleStop, titleState: () => T && { t: T.t, go: T.go, got: T.got } };
+  return { start, stop, gen, reach, step, hook, THEMES, LOOT, roast, mood, BIOMES, biomeOf, nestPlan, portrait, pipImg, WHEEL, MISSIONS, FOE, title, titleGo, titleStop, titleState: () => T && { t: T.t, go: T.go, got: T.got } };
 })();
