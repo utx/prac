@@ -213,4 +213,114 @@ gen("t-space-4", "space", 4, R => {
   return { form: "front view", visual: true, stem: `<p>This plan shows stacks of cubes seen from above. Each number is how many cubes are in that stack (a blank square has none).</p>${svg(60 + 3 * s, 3 * s + 44, g, "a plan of stacks of cubes")}<p>Which picture shows the model seen from the <b>front</b>?</p>`, ...o, data: { h },
     explain: ex("space", `<p>From the front you see each column (left, middle, right) as one stack: the TALLEST stack in that column hides the ones behind it. Left column: ${[0, 1, 2].map(r => at(r, 0)).join(", ")} → ${front[0]}. Middle: ${[0, 1, 2].map(r => at(r, 1)).join(", ")} → ${front[1]}. Right: ${[0, 1, 2].map(r => at(r, 2)).join(", ")} → ${front[2]}. So the view is ${front.join(", ")} cubes tall.</p>`, o) };
 });
+
+/* ---------- David, Nov 2026 (Silver Cliffs): skills from sample questions he shared, all new questions ---------- */
+/* people at the corners of a square, each facing someone: compass directions (PT2 Maths Q28's skill) */
+const CORNER = { NW: [-1, 1], NE: [1, 1], SW: [-1, -1], SE: [1, -1] };
+const DIRS = { "north": [0, 1], "north-east": [1, 1], "east": [1, 0], "south-east": [1, -1], "south": [0, -1], "south-west": [-1, -1], "west": [-1, 0], "north-west": [-1, 1] };
+const dirOf = (a, b) => { const dx = Math.sign(CORNER[b][0] - CORNER[a][0]), dy = Math.sign(CORNER[b][1] - CORNER[a][1]); return Object.keys(DIRS).find(k => DIRS[k][0] === dx && DIRS[k][1] === dy); };
+const CNAME = { NW: "north-west", NE: "north-east", SW: "south-west", SE: "south-east" };
+const sqPerms = a => a.length <= 1 ? [a] : a.flatMap((x, i) => sqPerms([...a.slice(0, i), ...a.slice(i + 1)]).map(p => [x, ...p]));
+gen("t-space-3b", "space", 3, R => {
+  const ppl = R.shuffle(NAMES).slice(0, 4), cs = Object.keys(CORNER), truth = {}; R.shuffle(cs).forEach((c, i) => { truth[ppl[i]] = c; });
+  const form = R.chance(0.6) ? "facing" : "corner", rot = R.chance(0.3);
+  const [z, w] = R.shuffle(ppl).slice(0, 2);                                   /* the asked one: z looks at w */
+  const pairs = []; for (const a of ppl) for (const b of ppl) if (a !== b && !(a === z && b === w) && !(a === w && b === z)) pairs.push([a, b]);
+  const fits = clues => sqPerms(cs).map(p => Object.fromEntries(ppl.map((n, i) => [n, p[i]]))).filter(as => clues.every(([a, b, d]) => dirOf(as[a], as[b]) === d));
+  const clues = []; let sols;
+  for (const [a, b] of R.shuffle(pairs)) {
+    if (clues.some(c => c[0] === a)) continue;                                  /* one clue per person, as in a story */
+    clues.push([a, b, dirOf(truth[a], truth[b])]); sols = fits(clues);
+    const asked = form === "facing" ? new Set(sols.map(s => dirOf(s[z], s[w]))) : new Set(sols.map(s => s[z]));
+    if (asked.size === 1) break;
+  }
+  const askedSet = form === "facing" ? new Set(sols.map(s => dirOf(s[z], s[w]))) : new Set(sols.map(s => s[z]));
+  if (askedSet.size !== 1 || clues.length < 2 || clues.length > 3) return null;
+  const ans = form === "facing" ? dirOf(truth[z], truth[w]) : CNAME[truth[z]];
+  const opp = d => Object.keys(DIRS).find(k => DIRS[k][0] === -DIRS[d][0] && DIRS[k][1] === -DIRS[d][1]);
+  const flipEW = d => Object.keys(DIRS).find(k => DIRS[k][0] === -DIRS[d][0] && DIRS[k][1] === DIRS[d][1]);
+  const flipNS = d => Object.keys(DIRS).find(k => DIRS[k][0] === DIRS[d][0] && DIRS[k][1] === -DIRS[d][1]);
+  const wrongs = [[opp(ans), form === "facing" ? `the way ${w} would face to look at ${z}: turned round` : "the opposite corner: every direction turned round"],
+    [flipEW(ans), "east and west mixed up"], [flipNS(ans), "north and south mixed up"]];
+  if (form === "facing") wrongs.push(...Object.keys(DIRS).filter(d => d !== ans && Math.abs(DIRS[d][0] - DIRS[ans][0]) + Math.abs(DIRS[d][1] - DIRS[ans][1]) === 1).map(d => [d, "one step round from the right direction"]));
+  const seen = new Set([ans]), ws = wrongs.filter(([d]) => d && !seen.has(d) && seen.add(d)).slice(0, 3);
+  if (ws.length < 3) return null;
+  const o = shuffleOpts(R, ans, ws);
+  /* the picture: the square, a marker at each corner, and the north arrow (sometimes north is to the right) */
+  const place = R.pick([["a square paddling pool", "flag"], ["a square garden bed", "stepping stone"], ["a square stage", "spotlight circle"], ["a square fountain", "lamp post"]]);
+  let g = `<rect x="40" y="20" width="150" height="150" fill="#f4f7fb" stroke="${INK}" stroke-width="2"/>`;
+  for (const [x, y] of [[40, 20], [190, 20], [40, 170], [190, 170]]) g += `<circle cx="${x}" cy="${y}" r="13" fill="#fff" stroke="${INK}" stroke-width="2" stroke-dasharray="4 3"/>`;
+  g += rot ? `<path d="M232 95 h46" stroke="${INK}" stroke-width="2.5"/><path d="M286 95 l-11 -6 v12z" fill="${INK}"/>${T(292, 100, "N", 'font-weight="700"')}`
+           : `<path d="M260 130 v-60" stroke="${INK}" stroke-width="2.5"/><path d="M260 60 l-6 11 h12z" fill="${INK}"/>${T(260, 52, "N", 'text-anchor="middle" font-weight="700"')}`;
+  const pic = svg(310, 192, g, `${place[0]} with a ${place[1]} at each corner and an arrow showing north${rot ? " pointing to the right" : ""}`);
+  const say = ([a, b, d]) => `${a} is facing ${d} and looking at ${b}.`;
+  return { form, stem: `<p>This is ${place[0]}, seen from above, with a ${place[1]} at each corner. The arrow shows north${rot ? " (on this picture north is to the <b>right</b>)" : ""}.</p>${pic}<p>${ppl.join(", ").replace(/, ([^,]*)$/, " and $1")} each stand at a different corner.</p><div class="box">${clues.map(say).join("<br>")}${form === "facing" ? `<br>${z} is looking at ${w}.` : ""}</div><p>${form === "facing" ? `Which way is ${z} facing?` : `Which corner is ${z} at?`}</p>`, ...o,
+    data: { form, ppl, clues, z, w },
+    explain: ex("space", `<p>Follow one clue at a time. A diagonal direction (like north-east) means the person looked at is in the <b>opposite</b> corner; north, south, east or west means the next corner along a side.</p><p>${clues.map(([a, b, d]) => `${a} looks ${d} at ${b}, so ${b} is ${d} of ${a}`).join(". ")}. That puts ${ppl.map(n => `${n} at the ${CNAME[truth[n]]} corner`).join(", ")}.</p><p>${form === "facing" ? `From the ${CNAME[truth[z]]} corner, ${w} (at the ${CNAME[truth[w]]} corner) is to the <b>${ans}</b>, so that is the way ${z} faces.` : `So ${z} is at the <b>${ans}</b> corner.`}</p>`, o) };
+});
+/* pieces one cube thick that pair up to make the 3 by 3 layers of a cube (PT3 Thinking Q4's skill).
+   Pieces may be turned round but not turned over; the pairing must be the only one that works even if they could be turned over. */
+const P3 = (() => {
+  const key = cs => { const r0 = Math.min(...cs.map(c => c[0])), c0 = Math.min(...cs.map(c => c[1])); return cs.map(([r, c]) => [r - r0, c - c0]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x.join(",")).join(";"); };
+  const rot = cs => cs.map(([r, c]) => [c, -r]), flip = cs => cs.map(([r, c]) => [r, -c]);
+  const orients = (cs, turnOver) => { const out = []; let a = cs; for (let i = 0; i < 4; i++) { out.push(a); if (turnOver) out.push(flip(a)); a = rot(a); } return out; };
+  const shapeKey = cs => orients(cs, true).map(key).sort()[0];
+  const canon = cs => { const r0 = Math.min(...cs.map(c => c[0])), c0 = Math.min(...cs.map(c => c[1])); return cs.map(([r, c]) => [r - r0, c - c0]); };
+  /* can a and b (each turned, maybe turned over) fill a 3 by 3 square exactly? */
+  function pairFits(a, b, turnOver) {
+    for (const A of orients(a, turnOver)) { const ca = canon(A); const ha = Math.max(...ca.map(c => c[0])), wa = Math.max(...ca.map(c => c[1]));
+      for (let dr = 0; dr + ha < 3; dr++) for (let dc = 0; dc + wa < 3; dc++) {
+        const used = new Set(ca.map(([r, c]) => (r + dr) * 3 + c + dc)), rest = [...Array(9).keys()].filter(i => !used.has(i)).map(i => [Math.floor(i / 3), i % 3]);
+        if (rest.length === b.length && orients(b, turnOver).some(B => key(B) === key(rest))) return true; } }
+    return false;
+  }
+  const connected = cells => { const set = new Set(cells.map(c => c.join(","))), seen = new Set([cells[0].join(",")]), st = [cells[0]];
+    while (st.length) { const [r, c] = st.pop(); for (const [a, b] of [[r + 1, c], [r - 1, c], [r, c + 1], [r, c - 1]]) { const k = a + "," + b; if (set.has(k) && !seen.has(k)) { seen.add(k); st.push([a, b]); } } } return seen.size === cells.length; };
+  const matchings = n => { const out = []; const rec = (left, cur) => { if (!left.length) { out.push(cur); return; } const [a, ...rest] = left; rest.forEach((b, i) => rec(rest.filter((_, j) => j !== i), [...cur, [a, b]])); }; rec([...Array(n).keys()], []); return out; };
+  return { key, rot, shapeKey, pairFits, connected, matchings, canon };
+})();
+gen("t-space-4b", "space", 4, R => {
+  const all = [...Array(9).keys()].map(i => [Math.floor(i / 3), i % 3]), layers = [];
+  for (let L = 0; L < 3; L++) {
+    let piece = null;
+    for (let t = 0; t < 40 && !piece; t++) {
+      const k = R.int(3, 6), start = R.pick(all), cells = [start];
+      while (cells.length < k) { const nb = all.filter(([r, c]) => !cells.some(x => x[0] === r && x[1] === c) && cells.some(([a, b]) => Math.abs(a - r) + Math.abs(b - c) === 1)); cells.push(R.pick(nb)); }
+      const rest = all.filter(([r, c]) => !cells.some(x => x[0] === r && x[1] === c));
+      if (P3.connected(rest) && Math.max(...rest.map(c => c[0])) - Math.min(...rest.map(c => c[0])) + Math.max(...rest.map(c => c[1])) - Math.min(...rest.map(c => c[1])) > 1) piece = [cells, rest];
+    }
+    if (!piece) return null; layers.push(piece);
+  }
+  const pieces = layers.flat();
+  if (new Set(pieces.map(P3.shapeKey)).size !== 6) return null;                /* six different shapes */
+  /* show them in a random order, each turned round a random number of quarter turns */
+  const order = R.shuffle([0, 1, 2, 3, 4, 5]), shown = order.map(i => { let cs = pieces[i]; for (let k = R.int(0, 3); k > 0; k--) cs = P3.rot(cs); return P3.canon(cs); });
+  const truePairs = [0, 1, 2].map(L => [order.indexOf(2 * L), order.indexOf(2 * L + 1)].sort());
+  const good = P3.matchings(6).filter(m => m.every(([a, b]) => P3.pairFits(shown[a], shown[b], true)));
+  if (good.length !== 1) return null;
+  const fmt = m => m.map(p => p.slice().sort()).sort((a, b) => a[0] - b[0]).map(([a, b]) => `${a + 1} and ${b + 1}`).join("; ");
+  const ans = fmt(truePairs);
+  const others = P3.matchings(6).filter(m => fmt(m) !== ans);
+  const nine = m => m.every(([a, b]) => shown[a].length + shown[b].length === 9), oneRight = m => m.filter(([a, b]) => P3.pairFits(shown[a], shown[b], true)).length;
+  const ranked = R.shuffle(others).sort((a, b) => (nine(b) * 2 + oneRight(b)) - (nine(a) * 2 + oneRight(a))).slice(0, 3);
+  const o = shuffleOpts(R, ans, ranked.map(m => [fmt(m), nine(m) ? "each pair has 9 cubes, but the shapes don't fit together into a square" : `pieces ${m.filter(([a, b]) => !P3.pairFits(shown[a], shown[b], true)).map(([a, b]) => `${a + 1} and ${b + 1}`)[0]} can't make a 3 by 3 square`]));
+  /* the picture: each piece drawn as cubes one layer thick (our own simple drawing) */
+  const u = 19, iso = (r, c) => [(c - r) * u * 0.87, (c + r) * u * 0.5];
+  let g = "";
+  shown.forEach((cs, i) => {
+    const ox = 78 + (i % 3) * 150, oy = 26 + Math.floor(i / 3) * 118;
+    g += `<g data-cells="${cs.map(c => c.join(",")).join(";")}">`;
+    for (const [r, c] of cs.slice().sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]))) {
+      const [x, y] = iso(r, c), X = ox + x, Y = oy + y, h = u * 0.87, d = u * 0.5, depth = 13;
+      g += `<path d="M${X} ${Y} l${h} ${d} l${-h} ${d} l${-h} ${-d}z" fill="#f1e2c6" stroke="${INK}" stroke-width="1.3"/>`;
+      g += `<path d="M${X - h} ${Y + d} l${h} ${d} v${depth} l${-h} ${-d}z" fill="#d9bf8f" stroke="${INK}" stroke-width="1.3"/>`;
+      g += `<path d="M${X} ${Y + 2 * d} l${h} ${-d} v${depth} l${-h} ${d}z" fill="#bf9f68" stroke="${INK}" stroke-width="1.3"/>`;
+    }
+    g += `</g>` + T(ox, oy + 104, i + 1, 'text-anchor="middle" font-weight="700" font-size="16"');
+  });
+  const pic = svg(456, 248, g, "six wooden pieces, each one cube thick, numbered 1 to 6");
+  return { form: "layers", visual: false, stem: `<p>A wooden puzzle makes a cube 3 cubes long, 3 wide and 3 high. It has six pieces, each one cube thick. Two pieces fit together to make each 3 by 3 layer of the cube. The pieces can be turned round, but not turned over.</p>${pic}<p>Which pieces go together to make the three layers?</p>`, ...o,
+    data: { pieces: shown },
+    explain: ex("space", `<p>A layer is 9 cubes, so two pieces that go together must have 9 cubes between them. Count the cubes: ${shown.map((cs, i) => `piece ${i + 1} has ${cs.length}`).join(", ")}. Then check the shapes: picture one piece in the corner of a 3 by 3 square and see if the other fills exactly the gap that is left (turning it round if you need to).</p><p>Only <b>${ans}</b> work: each pair makes a full 3 by 3 layer.</p>`, o) };
+});
 })();

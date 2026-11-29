@@ -454,4 +454,82 @@ gen("m-shape-4", "shape", 4, R => {
   return { form: "laps", stem: `<p>A path goes round a rectangle that is ${a} m long and ${b} m wide. ${R.pick(BOYS)} starts at a corner and walks along one of the ${a} m sides first. He walks right round the rectangle ${laps} times, then along ${extra} more side${extra > 1 ? "s" : ""}, always in the same direction.</p><p>How far does he walk?</p>`, ...o, data: { form: "laps", a, b, laps, extra },
     explain: ex("shape", `<p>One lap: ${a} + ${b} + ${a} + ${b} = ${P} m. ${laps} laps: ${laps} × ${P} = ${laps * P} m. Then ${extra} more side${extra > 1 ? "s" : ""} starting with a ${a} m side: ${[a, b, a, b].slice(0, extra).join(" + ")} = ${sides} m. Total <b>${ans} m</b>.</p>`, o) };
 });
+
+/* ---------- David, Nov 2026 (Silver Cliffs): skills from sample questions he shared, all new questions ---------- */
+/* a box folded from a flat sheet with a square cut from each corner: how many centimetre cubes fill it (PT2 Maths Q34's skill) */
+gen("m-shape-3b", "shape", 3, R => {
+  const c = R.int(1, 4), L = R.int(2 * c + 3, 2 * c + 9), W = R.int(2 * c + 2, Math.min(L - 1, 2 * c + 6));
+  if (L === 12 && W === 8 && c === 3) return null;
+  const l = L - 2 * c, w = W - 2 * c, form = c % 2 === 0 && R.chance(0.35) ? "half" : "fill";
+  const ctx = R.pick([["a sheet of card", "an open box"], ["a sheet of thin tin", "a tray with no lid"], ["a piece of cardboard", "a seed tray with no lid"], ["a stiff sheet of paper", "an open sweets box"]]), who = R.pick(NAMES);
+  const vol = l * w * c, ans = form === "half" ? vol / 2 : vol;
+  /* the picture: the sheet with dashed corner squares, an arrow, and the folded box (not to scale) */
+  const sx = 150, sy = 96, cs = 22;
+  let g = `<rect x="20" y="30" width="${sx}" height="${sy}" fill="#f3f0e6" stroke="${INK}" stroke-width="2"/>`;
+  for (const [x, y] of [[20, 30], [20 + sx - cs, 30], [20, 30 + sy - cs], [20 + sx - cs, 30 + sy - cs]]) g += `<rect x="${x}" y="${y}" width="${cs}" height="${cs}" fill="#fff" stroke="${INK}" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+  g += T(20 + sx / 2, 22, `${L} cm`, 'text-anchor="middle"') + T(178, 30 + sy / 2 + 5, `${W} cm`) + T(20 + cs / 2, 30 + cs / 2 + 5, `${c}`, 'text-anchor="middle" font-size="12"');
+  g += `<path d="M232 78 h40" stroke="${INK}" stroke-width="2"/><path d="M272 78 l-9 -5 v10z" fill="${INK}"/>`;
+  g += `<path d="M300 60 l30 -22 h90 l-30 22 z" fill="#fff" stroke="${INK}" stroke-width="2"/><path d="M300 60 v50 h90 v-50" fill="#e6e1d3" stroke="${INK}" stroke-width="2"/><path d="M390 110 l30 -22 v-50" fill="#d6cfbd" stroke="${INK}" stroke-width="2"/>`;
+  g += T(230, 146, "(not to scale)", 'font-size="12" fill="#666"');
+  const pic = svg(440, 156, g, `${ctx[0]} ${L} cm by ${W} cm with a ${c} cm square cut from each corner, folded into ${ctx[1]}`);
+  const o = opts(R, ans, [[(L - c) * (W - c) * c / (form === "half" ? 2 : 1), "took the corner square off each side only once; it is cut from BOTH ends"], [L * W * c / (form === "half" ? 2 : 1), "used the whole sheet for the bottom, without taking the corners off"],
+    [l * w, "found the bottom of the box only (one layer); forgot how tall it is"], [form === "half" ? vol : L * W - 4 * c * c, form === "half" ? "filled the whole box, not half of it" : "found the card left after cutting: that is an area, not how much the box holds"], [L * W, "used the area of the sheet"]]);
+  const stem = `<p>${who} has ${ctx[0]} ${L} cm long and ${W} cm wide. A ${c} cm by ${c} cm square is cut from each corner, and the sides are folded up to make ${ctx[1]}.</p>${pic}<p>${who} fills it with centimetre cubes (each 1 cm by 1 cm by 1 cm)${form === "half" ? ", but only up to <b>half</b> of its height" : ""}.</p><p>How many centimetre cubes ${form === "half" ? "are used" : "does it take to fill it completely"}?</p>`;
+  return { form, stem, ...o, data: { L, W, c, form },
+    explain: ex("shape", `<p>Cutting a ${c} cm square from both ends of each side: the bottom is ${L} − ${c} − ${c} = ${l} cm long and ${W} − ${c} − ${c} = ${w} cm wide. The sides fold up, so the box is ${c} cm tall.</p><p>One layer of cubes on the bottom: ${l} × ${w} = ${l * w}. There are ${c} layers: ${l * w} × ${c} = ${vol} cubes.${form === "half" ? ` Half the height is ${c / 2} layer${c / 2 > 1 ? "s" : ""}: ${l * w} × ${c / 2} = <b>${ans}</b>.` : ` So <b>${vol}</b> cubes fill it.`}</p>`, o) };
+});
+/* letter values from word scores: every letter is worth a whole number of at least 1 (PT3 Thinking Q13's skill).
+   A puzzle is only used if it can be solved one word at a time, each step having just one possibility. */
+const WORDSETS = [
+  ["SEE", "TEE", "SEA", "TEA", "EAT", "SAT", "RAT", "ART", "STAR", "RATE", "SEAT", "EASE", "TREE", "TEASE", "STARE", "TEAR", "EAR", "TART", "TREAT", "TASTE", "STATE", "RARE"],
+  ["POOL", "LOOP", "POLE", "SOLE", "LOSE", "SLOPE", "POSE", "PEEL", "SEEP", "LOOSE", "SPOOL", "SLEEP", "PEOPLE", "ELOPE", "POLO", "SOLO", "LESS", "LOSS", "SELL", "SPELL", "PEP", "POP"],
+  ["MAN", "MEAN", "NAME", "MADE", "AMEN", "DEAN", "MANE", "NEED", "DEED", "ADD", "DAD", "MAD", "MEND", "MEN", "DEN", "END", "AND", "AMEND", "NAMED", "ADDED", "DEMAND", "NANNA"],
+  ["BOAT", "BOOT", "BOOST", "OATS", "STAB", "BASS", "BOSS", "TOSS", "SOB", "BAT", "TAB", "SAT", "BATS", "BOATS", "BOOTS", "TOAST", "STOAT", "OBOE", "TOOT", "ABBOT"],
+  ["RING", "SING", "GRIN", "RINGS", "GRINS", "SIGN", "SIGNS", "INN", "SIR", "RIGS", "IRIS"],
+  ["LIME", "SLIME", "MILE", "SMILE", "MILES", "SEEM", "ISLE", "LIES", "MESS", "MILL", "SILL", "ILL", "SELL", "EEL", "SEE", "MISS", "SLIM", "SEEMS", "SMELL", "MISSILE"]];
+const wordScore = (w, v) => [...w].reduce((a, ch) => a + v[ch], 0);
+/* one step: a clue word whose unknown letters can only take one set of values (each at least 1) */
+function wordStep(word, score, known) {
+  const unk = [...new Set([...word].filter(ch => known[ch] === undefined))];
+  if (!unk.length) return null;
+  const rest = score - [...word].reduce((a, ch) => a + (known[ch] || 0), 0), cnt = unk.map(ch => [...word].filter(x => x === ch).length);
+  const sols = []; const rec = (i, left, vals) => { if (sols.length > 1) return; if (i === unk.length) { if (left === 0) sols.push(vals.slice()); return; } for (let v = 1; v * cnt[i] <= left; v++) { vals.push(v); rec(i + 1, left - v * cnt[i], vals); vals.pop(); } };
+  rec(0, rest, []);
+  return sols.length === 1 ? { unk, vals: sols[0], rest } : null;
+}
+gen("m-back-4b", "back", 4, R => {
+  let set, v, target, shown, steps;
+  for (let tries = 0; tries < 120 && !shown; tries++) {
+    set = R.pick(WORDSETS); const letters = [...new Set(set.join(""))]; v = {};
+    letters.forEach(ch => { v[ch] = R.pick([1, 1, 2, 2, 3, 3, 4]); });
+    target = R.pick(set.filter(w => w.length >= 4));
+    const pool = R.shuffle(set.filter(w => w !== target && w.length <= 5));
+    /* add clue words until the target can be worked out one word at a time */
+    const clues = [], known = {}; steps = [];
+    const solve = () => { let moved = true; while (moved && [...target].some(ch => known[ch] === undefined)) { moved = false; for (const [w, sc] of clues) { const st = wordStep(w, sc, known); if (st) { st.unk.forEach((ch, i) => { known[ch] = st.vals[i]; }); steps.push([w, sc, st]); moved = true; } } } };
+    for (const w of pool) { if (clues.length >= 6 || [...target].every(ch => known[ch] !== undefined)) break; if (![...w].some(ch => target.includes(ch) || clues.some(c => c[0].includes(ch)))) continue; clues.push([w, wordScore(w, v)]); solve(); }
+    if ([...target].some(ch => known[ch] === undefined) || steps.length < 3) continue;
+    /* keep only the clue words the working uses, in the order given */
+    const used = new Set(steps.map(s => s[0])), keep = clues.filter(c => used.has(c[0]));
+    if (keep.length < 3 || keep.length > 5) continue;
+    shown = keep;
+  }
+  if (!shown) return null;
+  const ans = wordScore(target, v);
+  /* traps: another word's score; a repeated letter counted once; letting a letter be 0 */
+  const share = shown.slice().sort((a, b) => [...new Set(b[0])].filter(ch => target.includes(ch)).length - [...new Set(a[0])].filter(ch => target.includes(ch)).length)[0];
+  const once = [...new Set(target)].reduce((a, ch) => a + v[ch], 0);
+  const wrongs = [];
+  if (once !== ans) wrongs.push([once, "counted the repeated letter only once"]);
+  if (share[1] !== ans) wrongs.push([share[1], `gave the score of ${share[0]}, which only shares some letters`]);
+  wrongs.push([ans + 1, "a slip when adding the letter values"], [ans - 1, "used a wrong value for one letter"]);
+  const o = opts(R, ans, wrongs);
+  const subst = (w, kn) => [...w].map(ch => kn[ch] !== undefined ? kn[ch] : ch).join(" + ");
+  const kn = {}; let work = "";
+  for (const [w, sc, st] of steps) { work += `<li>${w} scores ${sc}: ${subst(w, kn)} = ${sc}${st.unk.length > 1 || [...w].filter(ch => ch === st.unk[0]).length > 1 ? " and every letter is at least 1" : ""}, so ${st.unk.map((ch, i) => `${ch} = ${st.vals[i]}`).join(" and ")}.</li>`; st.unk.forEach((ch, i) => { kn[ch] = st.vals[i]; }); }
+  const ctx = R.pick(["a word game", "a spelling game", "a board game with letter tiles", "a code club puzzle"]);
+  return { form: "word scores", stem: `<p>In ${ctx}, every letter has a value. Each value is a whole number, and no letter is worth less than 1. A word scores the total of its letters' values.</p><div class="box">${shown.map(c => `${c[0]} scores ${c[1]}.`).join("<br>")}</div><p>What does <b>${target}</b> score?</p>`, ...o,
+    data: { clues: shown, target },
+    explain: `<p class="method"><b>Method:</b> Every letter is worth at least 1. Find the word that can only be made <b>one way</b>, then put each value you find into the next word.</p><ol>${work}</ol><p>${target} = ${[...target].map(ch => kn[ch]).join(" + ")} = <b>${ans}</b>.</p>${whyNot(o)}` };
+});
 })();
