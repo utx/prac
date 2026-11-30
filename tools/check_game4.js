@@ -593,13 +593,12 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
     /* a fuel barrel knocks out the enemies close to it, even hiding behind cover; two at once completes demolition */
     await nest({ mission: "demo", start: ["rifle", "rifle", "rifle"], arrive: [], decoys: 0, barrels: 1 });
     await H(() => { const rk = __rr.PF.hook.rocks(), b = __rr.PF.hook.barrels()[0], r = rk.indexOf(rk.slice().sort((p, q) => Math.abs(p - b.x) - Math.abs(q - b.x))[0]), side = b.x > rk[r] ? 1 : -1; __rr.PF.hook.moveFoe(0, r, side); __rr.PF.hook.moveFoe(1, r, side); __rr.PF.hook.quiet(); });
-    await H(() => { const b = __rr.PF.hook.barrels()[0]; __rr.PF.hook.aimPoint(b.x, 192 - (__rr.PF.hook.nests()[1].mission ? 0 : 0)); }); 
-    await H(() => { const b = __rr.PF.hook.barrels()[0]; const rk = __rr.PF.hook.rocks(); __rr.PF.hook.aimPoint(b.x, 192 - 8 * ([100, 200, 300][(rk.indexOf(rk.slice().sort((p, q) => Math.abs(p - b.x) - Math.abs(q - b.x))[0]) + 1) % 3] / 100 - 1)); __rr.PF.hook.fire(); }); await W(700);
+    await H(() => { __rr.PF.hook.aimBarrel(0); __rr.PF.hook.fire(); }); await W(700);
     { const left = (await foes()).length, m = await H(() => __rr.PF.hook.nests()[1].mis); if (left !== 1 || !m.done) bad(`a barrel blast should knock out the two enemies hiding near it and complete demolition (left ${left}, ${JSON.stringify(m)})`); }
     if (shots) await pe.screenshot({ path: path.join(shots, "rr-barrel.png") });
     /* explosive rounds (a wheel prize): a shot at the rock knocks out the enemy hiding behind it */
     await nest({ mission: "assault", start: ["rifle", "rifle"], arrive: [], decoys: 0, barrels: 0 }); await H(() => __rr.PF.hook.givePrize("boom"));
-    await H(() => { const f = __rr.PF.hook.foes()[0], rk = __rr.PF.hook.rocks(), at = rk.slice().sort((p, q) => Math.abs(p - f.x) - Math.abs(q - f.x))[0]; __rr.PF.hook.aimPoint(at, 186 - 8 * 2); __rr.PF.hook.fire(); }); await W(500);
+    await H(() => { const f = __rr.PF.hook.foes()[0], rk = __rr.PF.hook.rocks(), at = rk.slice().sort((p, q) => Math.abs(p - f.x) - Math.abs(q - f.x))[0]; __rr.PF.hook.aimRock(at); __rr.PF.hook.fire(); }); await W(500);
     if ((await foes()).length !== 1 || (await H(() => __rr.PF.hook.gear().boomRounds)) !== 2) bad("an explosive round should knock out an enemy hiding behind the rock it hits");
     /* the Fox: moves after every hit, 3 hits (a headshot counts 2), completes the duel */
     await nest({ mission: "duel", start: ["fox"], arrive: [], decoys: 0 });
