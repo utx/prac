@@ -17,7 +17,13 @@
          the spotter, who calls out what's happening and roasts you at the end.
      There is still no clock anywhere: the arrivals follow the game's own frames and nothing ends because time runs out.
      ===================================================================================================== */
-  const FAR = 200, RW = 26, RH = 22, FH = 30;
+  const FAR = 198, RW = 26, RH = 22, FH = 30;
+  /* 3D ridge (David, Nov 2026: "give the sniper round more a 3D perspective"): the ground runs back to a horizon and
+     the rocks stand in three rows. Near ones are big and low, far ones small and high, and from world 2 a rock's row
+     matches its range (100 m near, 200 m middle, 300 m far), so the drop dots match what you see. */
+  const SCI_BASE = 238, SCI_K = 1.15, HZ = 156, LANES = [{ base: 222, k: 1.1 }, { base: 197, k: 0.92 }, { base: 177, k: 0.72 }];
+  const laneOf = (ss, at) => { const i = ss.rocks.indexOf(at); return i < 0 ? 1 : ss.rockLane[i]; };
+  const slotX = (ss, at, side) => at + side * 36 * LANES[laneOf(ss, at)].k;
   const cardOut = (kind, data) => { if (S && S.opts.onCard) S.opts.onCard(kind, data); };
   const MISSIONS = {
     assault: { name: "Clear the ridge", goal: "Knock out every enemy on the ridge. No tricks: just good shooting.", bonus: 0 },
@@ -59,7 +65,8 @@
   const rangeAt = (ss, x) => { const i = ss.rocks.indexOf(nearRock(ss.rocks, x)); return ss.ranges[(i + ss.nest.id) % ss.ranges.length]; };
   let FID = 0;
   function newFoe(ss, kind, at, side, extra) {
-    const f = Object.assign({ id: ++FID, kind, at, side, x: at, tx: at + side * 36, base: FAR, state: "hide", st: 0, hold: 40 + Math.random() * 60, hp: FOE[kind].hp, alive: true, range: 100, flash: 0 }, extra || {});
+    const ln = kind === "fox" ? null : LANES[laneOf(ss, at)];
+    const f = Object.assign({ id: ++FID, kind, at, side, x: at, tx: kind === "fox" ? at : slotX(ss, at, side), base: ln ? ln.base : FAR, k: ln ? ln.k : 0.62, lane: kind === "fox" ? 3 : laneOf(ss, at), state: "hide", st: 0, hold: 40 + Math.random() * 60, hp: FOE[kind].hp, alive: true, range: 100, flash: 0 }, extra || {});
     if (!f.range || f.range === 100) f.range = kind === "fox" ? (ss.w >= 2 ? 300 : 100) : rangeAt(ss, at);
     ss.list.push(f); return f;
   }
@@ -67,21 +74,22 @@
   function freeSlot(ss, x) {
     const taken = s => ss.list.some(q => q.alive && q.kind !== "fox" && q.at === s[0] && q.side === s[1]) || ss.npcs.some(n => n.k === "decoy" && !n.gone && n.at === s[0] && n.side === s[1]);
     let slots = []; for (const r of ss.rocks) slots.push([r, -1], [r, 1]);
-    if (x !== undefined) slots.sort((a, b) => Math.abs(a[0] + a[1] * 36 - x) - Math.abs(b[0] + b[1] * 36 - x)); else slots.sort(() => Math.random() - .5);
+    if (x !== undefined) slots.sort((a, b) => Math.abs(slotX(ss, a[0], a[1]) - x) - Math.abs(slotX(ss, b[0], b[1]) - x)); else slots.sort(() => Math.random() - .5);
     return slots.find(s => !taken(s)) || slots[0];
   }
   function makeSentries(nest, plan) {
     const L = S.opts.level, w = L.world; plan = plan || nestPlan(L, nest.id);
-    const ss = { nest, plan, w, rocks: rocksFor(w), ranges: w === 1 ? [100] : [100, 200, 300], list: [], npcs: [], barrels: [], zips: [], queue: plan.arrive.map(a => ({ how: a[0], kind: a[1] })), qt: 600,
+    const rocks = rocksFor(w), ranges = w === 1 ? [100] : [100, 200, 300];
+    const ss = { nest, plan, w, rocks, ranges, rockLane: rocks.map((r, i) => w >= 2 ? ranges[(i + nest.id) % ranges.length] / 100 - 1 : [1, 0, 1, 0][i]), list: [], npcs: [], barrels: [], zips: [], queue: plan.arrive.map(a => ({ how: a[0], kind: a[1] })), qt: 600,
       mis: { k: plan.mission, done: false, failed: false, paid: false }, stat: { ko: 0, head: 0, shots: 0, hits: 0, streak: 0, best: 0, first: 0, score: 0, veh: 0, combo: 0, kstreak: 0, revives: 0, decoys: 0, sci: 0, blasts: 0 },
       gate: false, card: null, veh: null, vehOff: !!window.__noVeh, trans: null, train: null, truck: null, hurt: 0, x2: false, thermal: false, fog: 0, flare: 300, light: 260, lightT: 0, wonT: -1, prize: null, wind: 0 };
     /* the start: one per slot, spread over the rocks */
     let slot = 0; const slots = []; for (let i = 0; i < 2; i++) ss.rocks.forEach((r, j) => slots.push([r, (i + j) % 2 ? -1 : 1]));
     plan.start.forEach((k, i) => { if (k === "fox") { const p = PERCH[1]; newFoe(ss, "fox", 1, 0, { x: p[0], tx: p[0], base: p[1], st: 0, hold: 90 }); return; }
       const [at, side] = slots[slot++]; newFoe(ss, k, at, side, { st: 0, hold: 50 + i * 45 }); });
-    for (let i = 0; i < plan.decoys; i++) { const [at, side] = slots[slot++ % slots.length]; ss.npcs.push({ k: "decoy", at, side, x: at + side * 36, up: 0, st: 80 + i * 70, hold: 0 }); }
+    for (let i = 0; i < plan.decoys; i++) { const [at, side] = slots[slot++ % slots.length]; ss.npcs.push({ k: "decoy", at, side, x: slotX(ss, at, side), lane: laneOf(ss, at), up: 0, st: 80 + i * 70, hold: 0 }); }
     for (let i = 0; i < plan.scientists; i++) ss.npcs.push({ k: "sci", x: 60 + i * 150 + Math.random() * 40, dir: i % 2 ? -1 : 1, st: 0, stop: 0 });
-    for (let i = 0; i < plan.barrels; i++) { const r = ss.rocks[[1, 3, 0, 2][i % 4] % ss.rocks.length], side = ss.list.some(q => q.at === r && q.side === 1) ? 1 : -1; ss.barrels.push({ x: r + side * 18, alive: true }); }
+    for (let i = 0; i < plan.barrels; i++) { const r = ss.rocks[[1, 3, 0, 2][i % 4] % ss.rocks.length], side = ss.list.some(q => q.at === r && q.side === 1) ? 1 : -1, ln = laneOf(ss, r); ss.barrels.push({ x: r + side * 18 * LANES[ln].k, lane: ln, alive: true }); }
     if (plan.mission === "convoy") ss.truck = { x: -60, hp: 3, v: 0.3, flash: 0 };
     return ss;
   }
@@ -170,13 +178,14 @@
     if (s.state === "zip") return { l: s.x - 7, r: s.x + 7, top: s.y + 2, head: s.y + 11, bot: s.y + 30, vis: true, air: true };
     if (s.state === "train") return { l: s.x - 7, r: s.x + 7, top: s.y, head: s.y + 9, bot: s.y + (s.roof ? 18 : 14), vis: true, air: true };
     if (s.state === "leap") return { l: s.x - 7, r: s.x + 7, top: s.y, head: s.y + 10, bot: s.y + FH, vis: true, air: true };
-    const up = s.state === "hide" ? 0 : s.state === "peek" ? 0.55 : s.state === "heal" ? 0.72 : 1, top = s.base - FH * up;
-    return { l: s.x - 7, r: s.x + 7, top, head: top + 10, bot: s.kind === "fox" ? s.base - 9 : s.base, vis: up > 0 };
+    const k = s.k || 1, up = s.state === "hide" ? 0 : s.state === "peek" ? 0.55 : s.state === "heal" ? 0.72 : 1, top = s.base - FH * k * up;
+    return { l: s.x - 7 * k, r: s.x + 7 * k, top, head: top + 10 * k, bot: s.kind === "fox" ? s.base - 9 * k : s.base, vis: up > 0 };
   }
   const shieldUp = s => s.kind === "shield" && s.alive && (s.state === "peek" || s.state === "run" || s.state === "hide") && !(s.expose > 0);
   const inBox = (b, x, y, pad = 2) => x >= b.l - pad && x <= b.r + pad && y >= b.top - pad && y <= b.bot;
   const dropOf = s => AIR[s.state] ? 0 : (s.range / 100 - 1) * 8;
-  const inRock = (ss, x, y) => ss.rocks.some(r => y <= FAR + 4 && ((x - r) / RW) ** 2 + ((y - FAR) / RH) ** 2 < 1);
+  const laneDrop = lane => S.G.world >= 2 ? lane * 8 : 0;
+  const inRock = (ss, x, y, lane) => ss.rocks.some((r, i) => { if (lane !== undefined && ss.rockLane[i] !== lane) return false; const L = LANES[ss.rockLane[i]]; return y <= L.base + 4 && ((x - r) / (RW * L.k)) ** 2 + ((y - L.base) / (RH * L.k)) ** 2 < 1; });
   const vehBox = v => v.k === "plane" ? [v.x - 25, v.y - 14, v.x + 25, v.y + 8] : v.k === "heli" ? [v.x - 22, v.y - 14, v.x + 22, v.y + 11] : [v.x - 23, v.y - 27, v.x + 23, v.y];
   function vehAt(ss, x, y) { for (const v of [ss.trans, ss.veh]) if (v && !v.dead) { const b = vehBox(v); if (x > b[0] && x < b[2] && y > b[1] && y < b[3]) return v; } return null; }
 
@@ -192,7 +201,7 @@
     const boomShot = S.boomRounds > 0; if (boomShot) S.boomRounds--;
     const hit = resolveShot(ss, ax, ay);
     sc.fx = hit.x; sc.fy = hit.y;
-    if (boomShot && !ss.gate) blast(ss, hit.x, Math.min(hit.y, FAR - 6), 36, "round");
+    if (boomShot && !ss.gate) blast(ss, hit.x, hit.lane !== undefined ? LANES[hit.lane].base - 6 : Math.min(hit.y, FAR - 6), 36 * (hit.lane !== undefined ? LANES[hit.lane].k : 1), "round", hit.lane);
     if (!hit.ok) { st.streak = 0; st.kstreak = 0; }
   }
   function resolveShot(ss, ax, ay) {
@@ -201,18 +210,24 @@
     for (const s of ss.list) if (s.alive && AIR[s.state] && inBox(eBox(s), ax, ay)) return hitFoe(ss, s, ax, ay, eBox(s));
     const v = vehAt(ss, ax, ay); if (v) { vehHit(ss, v, ax, ay); return { ok: true, x: ax, y: ay }; }
     if (ss.truck && !ss.truck.dead && ax > ss.truck.x - 24 && ax < ss.truck.x + 24 && ay > FAR + 12 && ay < FAR + 36) { say("Hey! That's OUR truck!", 3); msg("FRIENDLY TRUCK: don't shoot it", 50, "#ffb3b3"); return { ok: false, x: ax, y: ay }; }
-    /* 2. on the ground: each target's own range decides the drop (aim high for far ones) */
-    for (const n of ss.npcs) if (n.k === "sci" && !n.down && !n.gone) { const b = { l: n.x - 7, r: n.x + 7, top: FAR + 10 - FH, bot: FAR + 10 }; if (inBox(b, ax, ay, 1)) return hitSci(ss, n, ax, ay); }
-    for (const s of ss.list) {
-      if (!s.alive || AIR[s.state]) continue; const b = eBox(s); if (!b.vis) continue; const y = ay + dropOf(s);
-      if (shieldUp(s) && ax > s.x - 11 && ax < s.x + 11 && y > b.top - 3 && y < s.base) { clang(ss, ax, y); return { ok: false, x: ax, y }; }
-      if (inBox(b, ax, y)) return hitFoe(ss, s, ax, y, b);
+    /* 2. on the ground, front row first (a near rock or soldier is in the way of anything behind it);
+          each row's distance decides the drop (aim high for far ones) */
+    for (const n of ss.npcs) if (n.k === "sci" && !n.down && !n.gone) { const b = { l: n.x - 8, r: n.x + 8, top: SCI_BASE - FH * SCI_K, bot: SCI_BASE }; if (inBox(b, ax, ay, 1)) return hitSci(ss, n, ax, ay); }
+    for (const lane of [0, 1, 2]) {
+      const L = LANES[lane], y = ay + laneDrop(lane);
+      /* a fuel barrel stands in front of its rock, so it is hit before the rock */
+      for (const b of ss.barrels) if (b.alive && b.lane === lane && ax > b.x - 7 * L.k && ax < b.x + 7 * L.k && y > L.base + 3 * L.k - 18 * L.k && y < L.base + 4 * L.k) { b.alive = false; st.hits++; blast(ss, b.x, L.base - 8 * L.k, 52 * L.k, "barrel", lane); return { ok: true, x: ax, y, lane }; }
+      if (inRock(ss, ax, y, lane)) { burst(ax, y, "#c8c0b0"); msg("COVER!", 30, "#ffd8a8"); return { ok: false, x: ax, y, lane }; }
+      for (const s of ss.list) {
+        if (!s.alive || AIR[s.state] || s.kind === "fox" || s.lane !== lane) continue; const b = eBox(s); if (!b.vis) continue; const yy = ay + dropOf(s);
+        if (shieldUp(s) && ax > s.x - 11 * s.k && ax < s.x + 11 * s.k && yy > b.top - 3 && yy < s.base) { clang(ss, ax, yy); return { ok: false, x: ax, y: yy, lane }; }
+        if (inBox(b, ax, yy)) return Object.assign(hitFoe(ss, s, ax, yy, b), { lane });
+      }
+      for (const n of ss.npcs) if (n.k === "decoy" && n.lane === lane && !n.gone && !n.hit && n.up > 0.2) { const top = L.base - FH * L.k * n.up; if (ax > n.x - 8 * L.k && ax < n.x + 8 * L.k && y > top - 2 && y < L.base) return hitDecoy(ss, n, ax, y); }
     }
-    for (const n of ss.npcs) if (n.k === "decoy" && !n.gone && !n.hit && n.up > 0.2) { const top = FAR - FH * n.up, y = ay + (rangeAt(ss, n.at) / 100 - 1) * 8; if (ax > n.x - 8 && ax < n.x + 8 && y > top - 2 && y < FAR) return hitDecoy(ss, n, ax, y); }
-    const dr = (rangeAt(ss, ax) / 100 - 1) * 8, y = ay + dr;
-    for (const b of ss.barrels) if (b.alive && ax > b.x - 7 && ax < b.x + 7 && y > FAR - 18 && y < FAR + 1) { b.alive = false; st.hits++; blast(ss, b.x, FAR - 8, 52, "barrel"); return { ok: true, x: ax, y }; }
-    if (inRock(ss, ax, y)) { burst(ax, y, "#c8c0b0"); msg("COVER!", 30, "#ffd8a8"); return { ok: false, x: ax, y }; }
-    for (const s of ss.list) if (s.alive && s.kind === "fox" && Math.abs(ax - s.x) < 15 && ay + 16 > s.base - 12 && ay + 16 < s.base + 2) { burst(ax, ay + 16, "#2b8a3e"); msg("THE BUSH!", 30, "#ffd8a8"); return { ok: false, x: ax, y: ay + 16 }; }
+    for (const s of ss.list) if (s.alive && s.kind === "fox") { const b = eBox(s), yy = ay + dropOf(s); if (b.vis && inBox(b, ax, yy)) return hitFoe(ss, s, ax, yy, b); }
+    const y = ay + laneDrop(1);
+    for (const s of ss.list) if (s.alive && s.kind === "fox" && Math.abs(ax - s.x) < 15 * s.k && ay + 16 > s.base - 12 * s.k && ay + 16 < s.base + 2) { burst(ax, ay + 16, "#2b8a3e"); msg("THE BUSH!", 30, "#ffd8a8"); return { ok: false, x: ax, y: ay + 16 }; }
     burst(ax, Math.min(y, FAR + 30), "#c9b48a", 5); S.hfx.push({ k: "miss", x: ax, y: Math.min(y, FAR + 20), t: 0 });
     msg(y > ay + 1 ? "MISS: check the dots" : "MISS", 40);
     return { ok: false, x: ax, y: Math.min(y, FAR + 20) };
@@ -236,7 +251,7 @@
   function knockout(ss, s, how, dir, extra, word, b) {
     const st = ss.stat, head = how === "head"; b = b || eBox(s);
     s.alive = false; s.hp = 0; s.koT = 0; s.koHead = head; s.koDir = dir; s.wasAir = !!AIR[s.state] && s.state !== "leap";
-    s.rag = { x: s.x, y: (b.top + b.bot) / 2, vx: dir * (how === "blast" ? 2.6 : 1.6), vy: s.wasAir ? 0.5 : how === "blast" ? -5 : -3.4, rot: 0, vr: dir * 0.24, land: false, bounced: false, ground: s.kind === "fox" ? s.base - 4 : FAR - 4 };
+    s.rag = { x: s.x, y: (b.top + b.bot) / 2, vx: dir * (how === "blast" ? 2.6 : 1.6), vy: s.wasAir ? 0.5 : how === "blast" ? -5 : -3.4, rot: 0, vr: dir * 0.24, land: false, bounced: false, ground: s.base - 4 * (s.k || 1) };
     s.canRevive = !s.wasAir && s.kind !== "fox" && !s.revived;
     if (s.state === "train") { s.onTrain = true; }
     s.state = "ko"; if (s.healer) s.healer = null;
@@ -271,12 +286,13 @@
     say("NOT THE SCIENTIST! White coats are friends!", 3); return { ok: false, x, y };
   }
   /* an explosion on the ridge: everyone close is knocked out, even behind cover (fuel barrels, explosive rounds) */
-  function blast(ss, x, y, R, why) {
+  function blast(ss, x, y, R, why, lane) {
     boom(x, y, true); let n = 0;
-    for (const s of ss.list) if (s.alive) { const b = eBox(s), cy = (b.top + b.bot) / 2; if (Math.abs(s.x - x) < R && Math.abs((AIR[s.state] ? cy : s.base - 10) - y) < R) { knockout(ss, s, "blast", s.x < x ? -1 : 1, 0, why === "barrel" ? "KABOOM!" : "BLAST!", b); n++; } }
-    for (const d of ss.npcs) if (d.k === "decoy" && !d.hit && !d.gone && Math.abs(d.x - x) < R) { d.hit = true; d.ht = 0; }
-    for (const d of ss.npcs) if (d.k === "sci" && !d.down && !d.gone && Math.abs(d.x - x) < R) hitSci(ss, d, d.x, FAR - 10);
-    for (const b of ss.barrels) if (b.alive && Math.abs(b.x - x) < R) { b.alive = false; setTimeout(() => { if (S && S.scope && S.scope.nest.sentries === ss) blast(ss, b.x, FAR - 8, 52, "barrel"); }, 180); }
+    const near = s => lane === undefined || AIR[s.state] ? true : s.lane === lane;
+    for (const s of ss.list) if (s.alive && near(s)) { const b = eBox(s), cy = (b.top + b.bot) / 2; if (Math.abs(s.x - x) < R && Math.abs((AIR[s.state] ? cy : s.base - 10 * s.k) - y) < R) { knockout(ss, s, "blast", s.x < x ? -1 : 1, 0, why === "barrel" ? "KABOOM!" : "BLAST!", b); n++; } }
+    for (const d of ss.npcs) if (d.k === "decoy" && (lane === undefined || d.lane === lane) && !d.hit && !d.gone && Math.abs(d.x - x) < R) { d.hit = true; d.ht = 0; }
+    for (const d of ss.npcs) if (d.k === "sci" && (lane === undefined || lane === 0) && !d.down && !d.gone && Math.abs(d.x - x) < R) hitSci(ss, d, d.x, SCI_BASE - 10);
+    for (const b of ss.barrels) if (b.alive && (lane === undefined || b.lane === lane) && Math.abs(b.x - x) < R) { b.alive = false; setTimeout(() => { if (S && S.scope && S.scope.nest.sentries === ss) blast(ss, b.x, LANES[b.lane].base - 8 * LANES[b.lane].k, 52 * LANES[b.lane].k, "barrel", b.lane); }, 180); }
     if (n >= 2) { const v = pts(ss, 200 * (n - 1)); S.hfx.push({ k: "pop", x: VW / 2, y: 120, text: `COLLATERAL x${n}!`, sub: `+${v}`, c: "#ffa94d", t: -8, big: true }); ss.stat.blasts++; if (why === "barrel" && ss.mis.k === "demo") missionDone(ss); }
     if (why === "barrel") say(n ? (n >= 2 ? "KABOOM! Two at once! Now THAT'S demolition." : "KABOOM! Got one with the barrel!") : "KABOOM! …but nobody was near it. Wait till they're close!", 2);
   }
@@ -382,11 +398,11 @@
     const dir = Math.random() < .5 ? 1 : -1, edge = dir > 0 ? -14 : VW + 14;
     if (a.how === "jet") { newFoe(ss, "jet", ss.rocks[0], 1, { state: "fly", x: edge, y: 70 + Math.random() * 40, y0: 70 + Math.random() * 40, vx: dir * (1.0 + 0.1 * ss.w), st: 0, ft: 0 }); say("Jetpack trooper in the sky! No drop up there: aim right at him.", 2); return; }
     const [at, side] = freeSlot(ss, dir > 0 ? 0 : VW);
-    if (a.how === "zip") { const z = { x0: dir > 0 ? 2 : VW - 2, y0: 26, x1: at + side * 36, y1: FAR - 32 }; ss.zips.push(z); newFoe(ss, a.kind, at, side, { state: "zip", zt: 0, zip: z, x: z.x0, y: z.y0 }); say("Zipline! Get him before he lands!", 2); beep(1400, .2, "sawtooth", .02); return; }
+    if (a.how === "zip") { const z = { x0: dir > 0 ? 2 : VW - 2, y0: 26, x1: slotX(ss, at, side), y1: LANES[laneOf(ss, at)].base - 32 * LANES[laneOf(ss, at)].k }; ss.zips.push(z); newFoe(ss, a.kind, at, side, { state: "zip", zt: 0, zip: z, x: z.x0, y: z.y0 }); say("Zipline! Get him before he lands!", 2); beep(1400, .2, "sawtooth", .02); return; }
     newFoe(ss, a.kind, at, side, { state: "run", x: edge, st: 0 }); say(`Enemy running in from the ${dir > 0 ? "left" : "right"}!`, 2);
   }
   function launchTrain(ss, g) {
-    const T = { x: -200, v: 0.75, y: FAR - 40, cars: 3 }; ss.train = T;
+    const T = { x: -200, v: 0.75, y: HZ + 6, cars: 3 }; ss.train = T;
     g.forEach((a, i) => { const roof = i % 2 === 1, off = 26 + i * 56 + (roof ? 8 : 0), dropX = 150 + i * 95 + Math.random() * 30, [at, side] = freeSlot(ss, dropX);
       newFoe(ss, a.kind, at, side, { state: "train", off, roof, dropX, x: T.x + off, y: 0, st: 0, tst: Math.floor(Math.random() * 80), range: 100 }); });
     say("TRAIN! Knock out the riders before they jump off!", 3); beep(330, .3, "square", .04); setTimeout(() => beep(262, .4, "square", .04), 300);
@@ -461,12 +477,18 @@
   }
   function foeTick(ss, s, w) {
     s.st++; if (s.expose > 0) s.expose--;
+    /* on the ground, a soldier stands in his rock's row; running to another rock he moves smoothly to its row */
+    if (!AIR[s.state] && s.kind !== "fox") {
+      const lane = s.state === "run" && s.body ? (s.bodyLane !== undefined ? s.bodyLane : laneOf(ss, s.at)) : laneOf(ss, s.at), L = LANES[lane];
+      if (s.state === "run") { s.base += (L.base - s.base) * 0.12; s.k += (L.k - s.k) * 0.12; } else if (s.state !== "heal") { s.base = L.base; s.k = L.k; }
+      s.lane = lane; s.range = w >= 2 ? (lane + 1) * 100 : 100;
+    }
     const glint = (s.kind === "fox" ? 48 : 70) - 8 * w + (s.kind === "shield" ? 20 : 0);
     switch (s.state) {
       case "chute": s.y += 0.45 + 0.05 * w; s.x += Math.sin(s.st / 30) * 0.3;
-        if (s.y >= FAR - 26) { s.state = "run"; s.base = FAR; s.tx = s.at + s.side * 36; s.st = 0; say("A paratrooper landed! One more on the ridge.", 1); } return;
+        if (s.y >= LANES[laneOf(ss, s.at)].base - 26) { s.state = "run"; s.base = s.y + 26; s.tx = slotX(ss, s.at, s.side); s.st = 0; say("A paratrooper landed! One more on the ridge.", 1); } return;
       case "zip": { s.zt++; const p = Math.min(1, s.zt / 110), z = s.zip; s.x = z.x0 + (z.x1 - z.x0) * p; s.y = z.y0 + (z.y1 - z.y0) * p - 2;
-        if (p >= 1) { s.state = "peek"; s.x = s.tx; s.base = FAR; s.st = 0; s.hold = 50; ss.zips = ss.zips.filter(q => q !== z); } return; }
+        if (p >= 1) { s.state = "peek"; s.x = s.tx; s.base = LANES[laneOf(ss, s.at)].base; s.st = 0; s.hold = 50; ss.zips = ss.zips.filter(q => q !== z); } return; }
       case "fly": case "hover": { s.ft++; if (s.state === "fly") { s.x += s.vx; if ((s.x > VW - 30 && s.vx > 0) || (s.x < 30 && s.vx < 0)) s.vx = -s.vx; s.y = s.y0 + Math.sin(s.st / 34) * 18;
           if (s.ft > 230 - 20 * w && s.x > 40 && s.x < VW - 40) { s.state = "hover"; s.ft = 0; } }
         else { s.y += Math.sin(s.ft / 8) * 0.3; if (s.ft === glint + 25) { S.incoming.push({ x0: s.x, y0: s.y, t: 0, dur: Math.max(22, 36 - 4 * w) }); beep(260, .08, "sawtooth"); S.hfx.push({ k: "muzzle", x: s.x + 18, y: s.y - 2, t: 0 }); }
@@ -477,7 +499,7 @@
         else if (++s.tst > 150 && s.x > 30 && s.x < VW - 30) s.taim = 0;
         if (s.x >= s.dropX) { s.state = "leap"; s.taim = null; s.vx = (s.tx > s.x ? 1 : -1) * 0.8; s.vy = -3; if (ss.mis.k === "train") missionFail(ss, "a rider jumped off the train"); say("He jumped off the train! He's on the ridge now.", 2); }
         return; }
-      case "leap": s.vy += 0.3; s.x += s.vx; s.y += s.vy; if (s.y + FH >= FAR) { s.y = undefined; s.base = FAR; s.state = "run"; s.st = 0; burst(s.x, FAR, "#c9b48a", 6); } return;
+      case "leap": s.vy += 0.3; s.x += s.vx; s.y += s.vy; if (s.y + FH >= LANES[laneOf(ss, s.at)].base) { s.base = s.y + FH; s.y = undefined; s.state = "run"; s.st = 0; burst(s.x, s.base, "#c9b48a", 6); } return;
       case "aim": {
         if (s.st >= glint + 25) {                                              /* the shot: a bullet you can see coming (or at the truck) */
           const b = eBox(s);
@@ -496,26 +518,26 @@
         return; }
       case "heal": { const q = ss.list.find(q => q.id === s.body);
         if (!q || q.alive) { s.body = null; s.state = "peek"; s.st = 0; s.hold = 30; return; }
-        if (s.st >= 170) { revive(ss, q); s.body = null; const [at, side] = freeSlot(ss, s.x); s.at = at; s.side = side; s.tx = at + side * 36; s.state = "run"; s.st = 0; }
+        if (s.st >= 170) { revive(ss, q); s.body = null; const [at, side] = freeSlot(ss, s.x); s.at = at; s.side = side; s.tx = slotX(ss, at, side); s.state = "run"; s.st = 0; }
         return; }
     }
     if (s.st < s.hold) return;
-    const r = Math.random(), out = () => { if (s.kind !== "fox") s.x = s.at + s.side * 36; };
+    const r = Math.random(), out = () => { if (s.kind !== "fox") s.x = slotX(ss, s.at, s.side); };
     if (s.kind === "medic") {
       const body = ss.list.find(q => !q.alive && q.canRevive && q.rag && q.rag.land && !q.healer && (q.koT || 0) > 50);
-      if (body && r < 0.7) { body.healer = s.id; s.body = body.id; s.tx = body.rag.x + (body.rag.x > s.x ? -12 : 12); s.state = "run"; s.st = 0; return; }
+      if (body && r < 0.7) { body.healer = s.id; s.body = body.id; s.tx = body.rag.x + (body.rag.x > s.x ? -12 : 12); s.bodyLane = body.lane; s.state = "run"; s.st = 0; return; }
     }
     if (s.state === "hide") { if (s.kind !== "fox") s.side = Math.random() < 0.5 ? -1 : 1; out();
       const aimP = s.kind === "fox" ? 0.75 : s.kind === "medic" ? 0 : (0.45 + 0.08 * w);
       if (r < aimP) { if (s.kind === "mortar") { s.state = "load"; s.st = 0; } else { s.state = "aim"; s.st = 0; s.tgt = ss.truck && !ss.truck.dead && ss.truck.x > 20 && ss.truck.x < VW - 20 && Math.random() < 0.5 ? "truck" : null; if (s.tgt) say("He's aiming at the TRUCK! Shoot him first!", 2); } }
       else { s.state = "peek"; s.st = 0; s.hold = 45 + Math.random() * 40 - 5 * w; } }
     else if (s.state === "peek") {
-      if (s.kind !== "fox" && r < 0.2 + 0.1 * w) { const [at, side] = freeSlot(ss); s.at = at; s.side = side; s.tx = at + side * 36; s.state = "run"; s.st = 0; }
+      if (s.kind !== "fox" && r < 0.2 + 0.1 * w) { const [at, side] = freeSlot(ss); s.at = at; s.side = side; s.tx = slotX(ss, at, side); s.state = "run"; s.st = 0; }
       else { s.state = "hide"; s.st = 0; s.hold = 40 + Math.random() * 60; if (s.kind !== "fox") s.x = s.at; } }
   }
   function revive(ss, q) {
-    q.alive = true; q.hp = 1; q.revived = true; q.canRevive = false; q.state = "run"; q.x = q.rag.x; q.rag = null; q.koT = undefined; q.healer = null; q.base = FAR; q.st = 0;
-    const [at, side] = freeSlot(ss, q.x); q.at = at; q.side = side; q.tx = at + side * 36; q.range = rangeAt(ss, at);
+    q.alive = true; q.hp = 1; q.revived = true; q.canRevive = false; q.state = "run"; q.x = q.rag.x; q.base = q.rag.ground + 4 * (q.k || 1); q.rag = null; q.koT = undefined; q.healer = null; q.st = 0;
+    const [at, side] = freeSlot(ss, q.x); q.at = at; q.side = side; q.tx = slotX(ss, at, side); q.range = rangeAt(ss, at);
     ss.stat.revives++; S.hfx.push({ k: "pop", x: q.x, y: FAR - 50, text: "REVIVED!", c: "#ff8787", t: 0 }); beep(660, .1, "triangle"); beep(440, .15, "triangle");
     say("Too late, he woke him up! Medics first next time.", 3);
   }
@@ -689,49 +711,68 @@
     const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, B.sky[0]); g.addColorStop(1, B.sky[1]); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
     const R = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
     if (bg === "mesa") { ctx.fillStyle = "#ffe8a8"; ctx.beginPath(); ctx.arc(390, 60, 22, 0, 7); ctx.fill();
-      for (const [x, w2, h] of [[20, 90, 70], [150, 60, 50], [250, 120, 80], [400, 70, 60]]) { R(B.far, x, FAR - 6 - h, w2, h); R(B.mid, x + 6, FAR - 6 - h + 10, w2 - 12, 4); R("rgba(0,0,0,.12)", x + w2 - 10, FAR - 6 - h, 10, h); }
-      for (const x of [60, 200, 340, 450]) { R("#2b8a3e", x, FAR - 30, 5, 24); R("#2b8a3e", x - 5, FAR - 22, 5, 3); R("#2b8a3e", x - 5, FAR - 28, 3, 7); R("#2b8a3e", x + 5, FAR - 20, 5, 3); R("#2b8a3e", x + 7, FAR - 26, 3, 7); } }
+      for (const [x, w2, h] of [[20, 90, 70], [150, 60, 50], [250, 120, 80], [400, 70, 60]]) { R(B.far, x, HZ - h, w2, h); R(B.mid, x + 6, HZ - h + 10, w2 - 12, 4); R("rgba(0,0,0,.12)", x + w2 - 10, HZ - h, 10, h); }
+      for (const x of [60, 200, 340, 450]) { R("#2b8a3e", x, HZ - 18, 4, 18); R("#2b8a3e", x - 5, HZ - 12, 4, 2); R("#2b8a3e", x - 5, HZ - 16, 2, 5); R("#2b8a3e", x + 5, HZ - 11, 4, 2); R("#2b8a3e", x + 7, HZ - 15, 2, 5); } }
     else if (bg === "icecave") { ctx.fillStyle = "#cfe8ff"; for (let x = 0; x < VW; x += 30) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 15, 24 + (x * 7) % 30); ctx.lineTo(x + 30, 0); ctx.fill(); }
       for (let x = 0; x < VW; x += 4) { const y = 120 + Math.round(14 * Math.sin(x / 50) + 6 * Math.sin(x / 17)); R(B.far, x, y, 4, VH); }
       R("rgba(160,220,255,.25)", 0, 100, VW, 60); }
-    else if (bg === "jungle") { for (let x = -10; x < VW; x += 46) { R(B.mid, x + (x * 3) % 17, 30, 12, FAR); R("rgba(0,0,0,.2)", x + (x * 3) % 17 + 8, 30, 4, FAR); }
+    else if (bg === "jungle") { for (let x = -10; x < VW; x += 46) { R(B.mid, x + (x * 3) % 17, 30, 12, HZ - 30); R("rgba(0,0,0,.2)", x + (x * 3) % 17 + 8, 30, 4, HZ - 30); }
       for (let x = 0; x < VW; x += 4) { const y = 128 + Math.round(10 * Math.sin(x / 30) + 6 * Math.sin(x / 11)); R(B.far, x, y, 4, VH); }
       ctx.strokeStyle = "#2b8a3e"; ctx.lineWidth = 2; for (let x = 30; x < VW; x += 70) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.quadraticCurveTo(x + 12 * Math.sin(t / 60 + x), 50, x - 4, 90); ctx.stroke(); } }
-    else if (bg === "foundry") { for (const x of [50, 150, 330, 430]) { R("#2b1a14", x, 40, 22, FAR); R("#ff922b", x + 2, 40, 18, 3); for (let i = 0; i < 4; i++) { const yy = 34 - ((t / 2 + i * 14 + x) % 56); ctx.fillStyle = `rgba(90,80,80,${0.5 - i * 0.1})`; ctx.beginPath(); ctx.arc(x + 11 + Math.sin(yy / 9) * 4, yy, 8 + i * 2, 0, 7); ctx.fill(); } }
+    else if (bg === "foundry") { for (const x of [50, 150, 330, 430]) { R("#2b1a14", x, 40, 22, HZ - 40); R("#ff922b", x + 2, 40, 18, 3); for (let i = 0; i < 4; i++) { const yy = 34 - ((t / 2 + i * 14 + x) % 56); ctx.fillStyle = `rgba(90,80,80,${0.5 - i * 0.1})`; ctx.beginPath(); ctx.arc(x + 11 + Math.sin(yy / 9) * 4, yy, 8 + i * 2, 0, 7); ctx.fill(); } }
       for (let x = 0; x < VW; x += 4) { const y = 138 + Math.round(8 * Math.sin(x / 40)); R(B.far, x, y, 4, VH); }
-      const gl = ctx.createLinearGradient(0, FAR - 40, 0, FAR); gl.addColorStop(0, "rgba(255,120,40,0)"); gl.addColorStop(1, "rgba(255,120,40,.35)"); ctx.fillStyle = gl; ctx.fillRect(0, FAR - 40, VW, 40); }
+      const gl = ctx.createLinearGradient(0, HZ - 30, 0, HZ + 10); gl.addColorStop(0, "rgba(255,120,40,0)"); gl.addColorStop(1, "rgba(255,120,40,.35)"); ctx.fillStyle = gl; ctx.fillRect(0, HZ - 30, VW, 40); }
     else if (bg === "skyline") { ctx.fillStyle = "#fff9db"; ctx.beginPath(); ctx.arc(70, 50, 16, 0, 7); ctx.fill(); ctx.fillStyle = B.sky[0]; ctx.beginPath(); ctx.arc(78, 46, 14, 0, 7); ctx.fill();
-      for (let i = 0; i < 12; i++) { const x = i * 42 - 6, h = 60 + ((i * 37) % 70), top = FAR - 6 - h; R(i % 2 ? "#1c1a45" : "#22205a", x, top, 38, h);
-        for (let wy = top + 6; wy < FAR - 12; wy += 10) for (let wx = x + 5; wx < x + 34; wx += 9) if (((wx * 7 + wy * 3 + i) % 5) < 2) R((wx + wy + Math.floor(t / 90)) % 7 ? "#ffe066" : "#74c0fc", wx, wy, 4, 5); }
+      for (let i = 0; i < 12; i++) { const x = i * 42 - 6, h = 60 + ((i * 37) % 70), top = HZ - h; R(i % 2 ? "#1c1a45" : "#22205a", x, top, 38, h);
+        for (let wy = top + 6; wy < HZ - 6; wy += 10) for (let wx = x + 5; wx < x + 34; wx += 9) if (((wx * 7 + wy * 3 + i) % 5) < 2) R((wx + wy + Math.floor(t / 90)) % 7 ? "#ffe066" : "#74c0fc", wx, wy, 4, 5); }
       const on = Math.floor(t / 20) % 6 !== 0; R(on ? "#f783ac" : "#5c2a45", 300, 90, 54, 12); ctx.fillStyle = on ? "#fff0f6" : "#7a4060"; ctx.font = "bold 9px monospace"; ctx.textAlign = "center"; ctx.fillText("NOODLES", 327, 99); }
-    else if (bg === "peaks") { ctx.fillStyle = "#fff"; for (const [x, h, w2] of [[60, 110, 90], [200, 140, 120], [360, 120, 100]]) { ctx.fillStyle = B.far; ctx.beginPath(); ctx.moveTo(x - w2, FAR - 6); ctx.lineTo(x, FAR - 6 - h); ctx.lineTo(x + w2, FAR - 6); ctx.fill(); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(x - w2 * 0.28, FAR - 6 - h * 0.72); ctx.lineTo(x, FAR - 6 - h); ctx.lineTo(x + w2 * 0.28, FAR - 6 - h * 0.72); ctx.fill(); } }
-    else if (bg === "mine") { R("#1e170f", 0, 0, VW, 40); for (const x of [40, 200, 360]) { R("#5a3a22", x, 20, 8, FAR); R("#5a3a22", x - 20, 20, 120, 8); }
+    else if (bg === "peaks") { ctx.fillStyle = "#fff"; for (const [x, h, w2] of [[60, 110, 90], [200, 140, 120], [360, 120, 100]]) { ctx.fillStyle = B.far; ctx.beginPath(); ctx.moveTo(x - w2, HZ); ctx.lineTo(x, HZ - h); ctx.lineTo(x + w2, HZ); ctx.fill(); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(x - w2 * 0.28, HZ - h * 0.72); ctx.lineTo(x, HZ - h); ctx.lineTo(x + w2 * 0.28, HZ - h * 0.72); ctx.fill(); } }
+    else if (bg === "mine") { R("#1e170f", 0, 0, VW, 40); for (const x of [40, 200, 360]) { R("#5a3a22", x, 20, 8, HZ - 20); R("#5a3a22", x - 20, 20, 120, 8); }
       for (let x = 0; x < VW; x += 4) { const y = 132 + Math.round(10 * Math.sin(x / 35)); R(B.far, x, y, 4, VH); }
       for (const x of LANTERNS) { R(K, x - 1, 28, 2, 12); R(K, x - 4, 40, 8, 10); R(t % 30 < 15 ? "#ffd43b" : "#ffe066", x - 3, 41, 6, 8); } }
-    else { /* storm */ for (const [x, h] of [[70, 90], [180, 130], [300, 100], [420, 140]]) { ctx.fillStyle = B.far; ctx.beginPath(); ctx.moveTo(x - 18, FAR - 6); ctx.lineTo(x, FAR - 6 - h); ctx.lineTo(x + 18, FAR - 6); ctx.fill(); }
+    else { /* storm */ for (const [x, h] of [[70, 90], [180, 130], [300, 100], [420, 140]]) { ctx.fillStyle = B.far; ctx.beginPath(); ctx.moveTo(x - 18, HZ); ctx.lineTo(x, HZ - h); ctx.lineTo(x + 18, HZ); ctx.fill(); }
       ctx.fillStyle = "rgba(30,20,50,.8)"; for (let i = 0; i < 9; i++) { ctx.beginPath(); ctx.arc(i * 60 + (t / 6) % 60, 26 + (i % 2) * 8, 34, 0, 7); ctx.fill(); } }
     if (ss.plan.mission === "duel") for (const [px, py] of PERCH) { R(K, px - 22, py - 1, 44, 6); R(B.mid, px - 21, py, 42, 4); R("rgba(255,255,255,.2)", px - 21, py, 42, 1); }
-    if (ss.train || ss.plan.mission === "train") { R("#495057", 0, FAR - 40, VW, 3); for (let x = 0; x < VW; x += 12) R("#6b4f2a", x, FAR - 37, 6, 3); R("rgba(0,0,0,.15)", 0, FAR - 37, VW, 31); }
-    R(B.top, 0, FAR - 6, VW, 4); R(B.dirt, 0, FAR - 2, VW, VH);
+    drawGround(ctx, B);
+    if (ss.train || ss.plan.mission === "train") { R("#495057", 0, HZ + 4, VW, 2); for (let x = 0; x < VW; x += 10) R("#6b4f2a", x, HZ + 6, 5, 2); }
   }
   const LANTERNS = [80, 240, 400];
-  function drawCover(ctx, x, B) {
-    const L = NEST_LOOK[B.bg] || NEST_LOOK.mesa, bg = B.bg;
-    ctx.fillStyle = K; ctx.beginPath(); ctx.ellipse(x, FAR + 2, RW + 1, RH + 1, 0, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = L.cover; ctx.beginPath(); ctx.ellipse(x, FAR + 2, RW, RH, 0, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = L.cover2; ctx.beginPath(); ctx.ellipse(x - 6, FAR - 6, RW * 0.5, RH * 0.45, 0, Math.PI, 0); ctx.fill();
-    const R = (c, a, b, w, h) => { ctx.fillStyle = c; ctx.fillRect(x + a, FAR + b, w, h); };
+  /* the ground plane runs back to the horizon: lighter and hazier far away, bands that get thinner with distance,
+     lines that meet at a point on the horizon, and small stones and tufts that shrink as they recede */
+  const hex = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+  function drawGround(ctx, B) {
+    const g = ctx.createLinearGradient(0, HZ, 0, VH); g.addColorStop(0, B.far); g.addColorStop(0.35, B.dirt2 || B.dirt); g.addColorStop(1, B.dirt); ctx.fillStyle = g; ctx.fillRect(0, HZ, VW, VH - HZ);
+    ctx.fillStyle = B.top; ctx.fillRect(0, HZ, VW, 2);
+    for (let i = 1; i <= 10; i++) { const y = HZ + (VH - HZ) * (i / 10) ** 1.7; ctx.fillStyle = i % 2 ? "rgba(0,0,0,.07)" : "rgba(255,255,255,.05)"; ctx.fillRect(0, y, VW, 1 + i * 0.4); }
+    const vx = VW / 2, vy = HZ - 70; ctx.save(); ctx.beginPath(); ctx.rect(0, HZ, VW, VH - HZ); ctx.clip(); ctx.strokeStyle = "rgba(0,0,0,.08)"; ctx.lineWidth = 1;
+    for (let i = -8; i <= 8; i++) { ctx.beginPath(); ctx.moveTo(vx, vy); ctx.lineTo(vx + i * 150, VH + 200); ctx.stroke(); } ctx.restore();
+    for (let i = 0; i < 26; i++) { const d = (i * 37 % 26) / 26, y = HZ + 4 + (VH - HZ - 10) * d * d, x = (i * 173) % VW, sz = 1 + d * 3; ctx.fillStyle = hex(B.top, 0.35 + d * 0.3); ctx.fillRect(x, y, sz * 2, sz); }
+    ctx.fillStyle = hex(B.sky[1], 0.35); ctx.fillRect(0, HZ, VW, 8);                       /* haze where the ground meets the sky */
+  }
+  /* air between the rows: things further away look paler */
+  const haze = (ctx, B, y, a) => { ctx.fillStyle = hex(B.sky[1], a); ctx.fillRect(0, 0, VW, y); };
+  function drawCover(ctx, x0, B, lane) {
+    const L = NEST_LOOK[B.bg] || NEST_LOOK.mesa, bg = B.bg, LN = LANES[lane === undefined ? 1 : lane];
+    ctx.save(); ctx.translate(x0, LN.base); ctx.scale(LN.k, LN.k);
+    ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.beginPath(); ctx.ellipse(4, 3, RW + 6, 5, 0, 0, 7); ctx.fill();     /* its shadow on the ground */
+    ctx.fillStyle = K; ctx.beginPath(); ctx.ellipse(0, 2, RW + 1, RH + 1, 0, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = L.cover; ctx.beginPath(); ctx.ellipse(0, 2, RW, RH, 0, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = L.cover2; ctx.beginPath(); ctx.ellipse(-6, -6, RW * 0.5, RH * 0.45, 0, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = "rgba(0,0,0,.16)"; ctx.beginPath(); ctx.ellipse(8, 2, RW * 0.6, RH * 0.8, 0, Math.PI * 1.5, 0); ctx.fill();   /* the shaded side gives it some roundness */
+    const R = (c, a, b, w, h) => { ctx.fillStyle = c; ctx.fillRect(a, b, w, h); };
     if (bg === "skyline") { R(K, -14, -14, 28, 12); R("#adb5bd", -13, -13, 26, 10); for (let i = -11; i < 12; i += 4) R("#495057", i, -12, 2, 8); }
-    else if (bg === "peaks" || bg === "icecave") { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.ellipse(x, FAR - RH + 6, RW * 0.7, 6, 0, Math.PI, 0); ctx.fill(); }
+    else if (bg === "peaks" || bg === "icecave") { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.ellipse(0, -RH + 6, RW * 0.7, 6, 0, Math.PI, 0); ctx.fill(); }
     else if (bg === "jungle") { R("#8ce99a", -10, -16, 3, 3); R("#8ce99a", 6, -12, 3, 3); R("#ff6b6b", -2, -18, 3, 3); }
     else if (bg === "foundry") { R("#343a40", -14, -10, 2, 2); R("#343a40", 12, -10, 2, 2); R("#343a40", -2, -18, 2, 2); R("#ff922b", -RW + 6, -2, RW * 2 - 12, 1); }
     else if (bg === "mine") { R("#ffd43b", -8, -10, 2, 2); R("#ffd43b", 5, -14, 2, 2); }
     else if (bg === "storm") { R("#e5dbff", -4, -16, 2, 6); R("#e5dbff", 8, -10, 2, 5); }
+    ctx.restore();
   }
+
   function drawFoe(ctx, s, B, ss) {
     const b = eBox(s), dark = B.dark || B.bg === "storm";
     if (s.state === "ko" && s.rag) {
-      const r = s.rag; ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.rot); ctx.translate(0, -15); drawFigure(ctx, s.kind, "stand", { flash: false }); ctx.restore();
+      const r = s.rag, k = s.k || 1; ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.rot); ctx.scale(k, k); ctx.translate(0, -15); drawFigure(ctx, s.kind, "stand", { flash: false }); ctx.restore();
       if (r.land && s.koT < 110) for (let i = 0; i < 3; i++) { const an = s.koT / 8 + i * 2.1; ctx.fillStyle = "#ffd43b"; ctx.fillRect(r.x + Math.cos(an) * 10, r.ground - 14 + Math.sin(an) * 3, 2, 2); }
       if (s.healer) { ctx.fillStyle = S.t % 20 < 10 ? "#ff8787" : "#fff"; ctx.fillRect(r.x - 1, r.ground - 22, 2, 6); ctx.fillRect(r.x - 3, r.ground - 20, 6, 2); }
       return; }
@@ -748,13 +789,13 @@
     if (!b.vis) return;
     const pose = s.state === "aim" ? "aim" : s.state === "run" ? (Math.floor(S.t / 6) % 2 ? "run1" : "run2") : s.state === "heal" ? "kneel" : s.state === "load" ? "load" : "stand";
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VW, s.base); ctx.clip();
-    ctx.translate(Math.round(s.x), Math.round(b.top)); drawFigure(ctx, s.kind, pose, { flash: s.flash > 0, dark }); ctx.restore();
-    if (s.kind === "mortar" && (s.state === "load" || s.state === "peek")) { ctx.save(); ctx.translate(s.x + 12, s.base); ctx.rotate(-0.4); ctx.fillStyle = K; ctx.fillRect(-3, -16, 7, 16); ctx.fillStyle = "#495057"; ctx.fillRect(-2, -15, 5, 14); ctx.restore(); }
-    if (s.kind === "shield" && b.vis) { const sx = shieldUp(s) ? s.x : s.x + s.side * 12, top = b.top - 2;
-      ctx.fillStyle = K; ctx.fillRect(sx - 11, top - 1, 22, s.base - top + 1); ctx.fillStyle = "rgba(150,180,220,.82)"; ctx.fillRect(sx - 10, top, 20, s.base - top);
-      ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.fillRect(sx - 8, top + 2, 3, s.base - top - 4); ctx.fillStyle = K; ctx.fillRect(sx - 5, top + 6, 10, 3); }
-    if (s.kind === "fox") { const bx = s.x, by = s.base; ctx.fillStyle = K; ctx.beginPath(); ctx.ellipse(bx, by, 17, 11, 0, Math.PI, 0); ctx.fill(); ctx.fillStyle = "#2f9e44"; ctx.beginPath(); ctx.ellipse(bx, by, 16, 10, 0, Math.PI, 0); ctx.fill(); ctx.fillStyle = "#51cf66"; ctx.fillRect(bx - 9, by - 8, 3, 3); ctx.fillRect(bx + 4, by - 6, 3, 3); }
-    if (s.state === "aim") glintAt(ctx, s.x - 5, b.top + 8, Math.max(0, 1 - s.st / ((s.kind === "fox" ? 48 : 70) - 8 * S.G.world + (s.kind === "shield" ? 20 : 0) + 25)), s.tgt === "truck");
+    const k = s.k || 1; ctx.translate(Math.round(s.x), Math.round(b.top)); ctx.scale(k, k); drawFigure(ctx, s.kind, pose, { flash: s.flash > 0, dark }); ctx.restore();
+    if (s.kind === "mortar" && (s.state === "load" || s.state === "peek")) { ctx.save(); ctx.translate(s.x + 12 * k, s.base); ctx.scale(k, k); ctx.rotate(-0.4); ctx.fillStyle = K; ctx.fillRect(-3, -16, 7, 16); ctx.fillStyle = "#495057"; ctx.fillRect(-2, -15, 5, 14); ctx.restore(); }
+    if (s.kind === "shield" && b.vis) { const sx = shieldUp(s) ? s.x : s.x + s.side * 12 * k, top = b.top - 2 * k, hw = 10 * k;
+      ctx.fillStyle = K; ctx.fillRect(sx - hw - 1, top - 1, hw * 2 + 2, s.base - top + 1); ctx.fillStyle = "rgba(150,180,220,.82)"; ctx.fillRect(sx - hw, top, hw * 2, s.base - top);
+      ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.fillRect(sx - 8 * k, top + 2, 3 * k, s.base - top - 4); ctx.fillStyle = K; ctx.fillRect(sx - 5 * k, top + 6 * k, 10 * k, 3 * k); }
+    if (s.kind === "fox") { const bx = s.x, by = s.base; ctx.fillStyle = K; ctx.beginPath(); ctx.ellipse(bx, by, 17 * k, 11 * k, 0, Math.PI, 0); ctx.fill(); ctx.fillStyle = "#2f9e44"; ctx.beginPath(); ctx.ellipse(bx, by, 16 * k, 10 * k, 0, Math.PI, 0); ctx.fill(); ctx.fillStyle = "#51cf66"; ctx.fillRect(bx - 9, by - 8, 3, 3); ctx.fillRect(bx + 4, by - 6, 3, 3); }
+    if (s.state === "aim") glintAt(ctx, s.x - 5 * k, b.top + 8 * k, Math.max(0, 1 - s.st / ((s.kind === "fox" ? 48 : 70) - 8 * S.G.world + (s.kind === "shield" ? 20 : 0) + 25)), s.tgt === "truck");
     if (s.state === "load") { const p = s.st / (80 - 4 * S.G.world); ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(s.x - 10, b.top - 10, 20, 4); ctx.fillStyle = "#ff922b"; ctx.fillRect(s.x - 9, b.top - 9, 18 * Math.min(1, p), 2); }
   }
   function glintAt(ctx, x, y, left, truck) {
@@ -785,24 +826,26 @@
     if (!T.dead) for (let i = 0; i < T.hp; i++) { ctx.fillStyle = "#8ce99a"; ctx.fillRect(x - 10 + i * 8, y - 28, 6, 3); }
     if (T.dead || T.hp < 3) for (let i = 0; i < 3; i++) { const yy = y - 22 - ((S.t / 2 + i * 9) % 26); ctx.fillStyle = `rgba(60,60,60,${0.5 - i * 0.12})`; ctx.beginPath(); ctx.arc(x - 6 + Math.sin(yy / 6) * 3, yy, 4 + i * 2, 0, 7); ctx.fill(); }
   }
-  function drawNpcs(ctx, ss, front) {
+  function drawNpcs(ctx, ss, front, lane) {
     for (const n of ss.npcs) {
       if (n.gone) continue;
-      if (n.k === "decoy" && !front) { const up = n.hit ? 1 : n.up; if (up < 0.05) continue; const top = FAR - FH * up;
-        ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VW, FAR); ctx.clip();
-        if (n.hit) { ctx.translate(n.x, FAR - 4); ctx.rotate(Math.min(1, n.ht / 14) * Math.PI / 2 * (n.side || 1)); ctx.translate(0, -FH + 4); } else ctx.translate(Math.round(n.x + Math.sin(S.t / 18) * 1), Math.round(top));
+      if (n.k === "decoy" && !front && (lane === undefined || n.lane === lane)) { const up = n.hit ? 1 : n.up; if (up < 0.05) continue; const L = LANES[n.lane || 0], top = L.base - FH * L.k * up;
+        ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VW, L.base); ctx.clip();
+        if (n.hit) { ctx.translate(n.x, L.base - 4); ctx.rotate(Math.min(1, n.ht / 14) * Math.PI / 2 * (n.side || 1)); ctx.scale(L.k, L.k); ctx.translate(0, -FH + 4); } else { ctx.translate(Math.round(n.x + Math.sin(S.t / 18) * 1), Math.round(top)); ctx.scale(L.k, L.k); }
         drawFigure(ctx, "decoy", "stand"); ctx.restore(); }
-      if (n.k === "sci" && front) { const base = FAR + 10;
+      if (n.k === "sci" && front) { const base = SCI_BASE, sk = SCI_K;
         ctx.save();
-        if (n.down > 0) { ctx.translate(n.x, base - 4); ctx.rotate(Math.PI / 2 * n.dir); ctx.translate(0, -FH + 4); drawFigure(ctx, "sci", "stand"); ctx.restore();
+        if (n.down > 0) { ctx.translate(n.x, base - 4); ctx.rotate(Math.PI / 2 * n.dir); ctx.scale(sk, sk); ctx.translate(0, -FH + 4); drawFigure(ctx, "sci", "stand"); ctx.restore();
           for (let i = 0; i < 3; i++) { const an = S.t / 8 + i * 2.1; ctx.fillStyle = "#ffd43b"; ctx.fillRect(n.x + Math.cos(an) * 10, base - 14 + Math.sin(an) * 3, 2, 2); } continue; }
-        ctx.translate(Math.round(n.x), base - FH); drawFigure(ctx, "sci", n.run ? "hands" : n.stop ? "stand" : (Math.floor(S.t / 10) % 2 ? "run1" : "run2")); ctx.restore(); }
+        ctx.translate(Math.round(n.x), base - FH * sk); ctx.scale(sk, sk); drawFigure(ctx, "sci", n.run ? "hands" : n.stop ? "stand" : (Math.floor(S.t / 10) % 2 ? "run1" : "run2")); ctx.restore(); }
     }
   }
-  function drawBarrels(ctx, ss) {
-    for (const b of ss.barrels) if (b.alive) { const x = Math.round(b.x); ctx.fillStyle = K; ctx.fillRect(x - 7, FAR - 18, 14, 18); ctx.fillStyle = "#e03131"; ctx.fillRect(x - 6, FAR - 17, 12, 16); ctx.fillStyle = "#ffa8a8"; ctx.fillRect(x - 5, FAR - 17, 2, 16);
-      ctx.fillStyle = "#212529"; ctx.fillRect(x - 6, FAR - 13, 12, 1); ctx.fillRect(x - 6, FAR - 6, 12, 1); ctx.fillStyle = "#ffd43b"; ctx.fillRect(x - 2, FAR - 11, 4, 4); ctx.fillStyle = K; ctx.fillRect(x - 1, FAR - 10, 2, 2); }
+  function drawBarrels(ctx, ss, lane) {
+    for (const b of ss.barrels) if (b.alive && (lane === undefined || b.lane === lane)) { const L = LANES[b.lane || 0]; ctx.save(); ctx.translate(Math.round(b.x), L.base + 3 * L.k); ctx.scale(L.k, L.k);
+      ctx.fillStyle = K; ctx.fillRect(-7, -18, 14, 18); ctx.fillStyle = "#e03131"; ctx.fillRect(-6, -17, 12, 16); ctx.fillStyle = "#ffa8a8"; ctx.fillRect(-5, -17, 2, 16);
+      ctx.fillStyle = "#212529"; ctx.fillRect(-6, -13, 12, 1); ctx.fillRect(-6, -6, 12, 1); ctx.fillStyle = "#ffd43b"; ctx.fillRect(-2, -11, 4, 4); ctx.fillStyle = K; ctx.fillRect(-1, -10, 2, 2); ctx.restore(); }
   }
+
   function drawVeh(ctx, ss, layer) {
     for (const v of [ss.veh, ss.trans]) {
       if (!v) continue; const f = v.flash > 0 && v.flash % 4 < 2, C = c => f ? "#fff" : c;
@@ -850,11 +893,14 @@
     drawNestBG(ctx, B, ss);
     drawTrain(ctx, ss);
     for (const s of ss.list) if (s.kind === "fox" && (s.alive || (s.rag && s.rag.land))) drawFoe(ctx, s, B, ss);
-    drawBarrels(ctx, ss);
-    drawNpcs(ctx, ss, false);
-    for (const s of ss.list) if (s.kind !== "fox" && ((s.alive && !AIR[s.state]) || (s.rag && s.rag.land))) drawFoe(ctx, s, B, ss);
-    drawVeh(ctx, ss, "ground");
-    for (const r of ss.rocks) drawCover(ctx, r, B);
+    for (const lane of [2, 1, 0]) {                                            /* back row first, so near things cover far ones */
+      if (lane === 1) drawVeh(ctx, ss, "ground");
+      drawNpcs(ctx, ss, false, lane);
+      for (const s of ss.list) if (s.kind !== "fox" && s.lane === lane && ((s.alive && !AIR[s.state]) || (s.rag && s.rag.land))) drawFoe(ctx, s, B, ss);
+      ss.rocks.forEach((r, i) => { if (ss.rockLane[i] === lane) drawCover(ctx, r, B, lane); });
+      drawBarrels(ctx, ss, lane);
+      if (lane === 2) haze(ctx, B, LANES[1].base - 4, 0.12); if (lane === 1) haze(ctx, B, LANES[0].base - 8, 0.05);
+    }
     for (const s of ss.list) if (s.rag && !s.rag.land) drawFoe(ctx, s, B, ss);
     drawTruck(ctx, ss); drawNpcs(ctx, ss, true);
     for (const z of ss.zips) { ctx.strokeStyle = K; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(z.x0, z.y0); ctx.lineTo(z.x1, z.y1); ctx.stroke(); ctx.strokeStyle = "#adb5bd"; ctx.lineWidth = 1; ctx.stroke(); }
@@ -876,15 +922,15 @@
     S.hfx.forEach(f => { if (f.k === "flare") { const fy = Math.max(40, f.y - f.t * 2); ctx.fillStyle = f.t % 4 < 2 ? "#fff3bf" : "#ff922b"; ctx.fillRect(f.x + Math.sin(f.t / 20) * 10 - 2, fy - 2, 4, 4); }
       if (f.k === "bolt" && f.t < 12) { ctx.strokeStyle = "#f3f0ff"; ctx.lineWidth = 3; ctx.beginPath(); let x = f.x, y = 0; ctx.moveTo(x, y); while (y < FAR - 40) { x += (Math.random() - .5) * 24; y += 18; ctx.lineTo(x, y); } ctx.stroke(); } });
     /* visors glow in the dark */
-    if (B.dark || bg === "storm" || bg === "skyline") for (const s of ss.list) if (s.alive && !AIR[s.state]) { const b = eBox(s); if (b.vis && b.top + 7 < s.base) { ctx.fillStyle = "#ff2b2b"; ctx.fillRect(s.x - 4, b.top + 7, 3, 1); ctx.fillRect(s.x + 1, b.top + 7, 3, 1); } }
+    if (B.dark || bg === "storm" || bg === "skyline") for (const s of ss.list) if (s.alive && !AIR[s.state]) { const b = eBox(s); const k = s.k || 1; if (b.vis && b.top + 7 * k < s.base) { ctx.fillStyle = "#ff2b2b"; ctx.fillRect(s.x - 4 * k, b.top + 7 * k, 3 * k, 1); ctx.fillRect(s.x + 1 * k, b.top + 7 * k, 3 * k, 1); } }
     /* jungle leaves sway across the view */
     if (bg === "jungle") for (const [lx, ly, len, ph] of [[30, -14, 100, 0], [452, -10, 105, 3]]) { const a = Math.sin(S.t / 55 + ph) * 0.45;
       ctx.save(); ctx.translate(lx, ly); ctx.rotate(a + (len < 0 ? Math.PI : 0)); const L2 = Math.abs(len); ctx.fillStyle = K; ctx.beginPath(); ctx.ellipse(0, L2 / 2, 23, L2 / 2 + 1, 0, 0, 7); ctx.fill(); ctx.fillStyle = "#237a35"; ctx.beginPath(); ctx.ellipse(0, L2 / 2, 22, L2 / 2, 0, 0, 7); ctx.fill();
       ctx.strokeStyle = "#51cf66"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, L2); for (let k = 12; k < L2; k += 14) { ctx.moveTo(0, k); ctx.lineTo(-14, k + 8); ctx.moveTo(0, k); ctx.lineTo(14, k + 8); } ctx.stroke(); ctx.restore(); }
     /* thermal scope: everyone glows hot, even through cover, darkness, fog and leaves; decoys show cold */
     if (ss.thermal) { ctx.fillStyle = "rgba(10,20,60,.35)"; ctx.fillRect(0, 0, VW, VH);
-      for (const s of ss.list) if (s.alive && s.state !== "train") { const b = eBox(s), hid = !b.vis; ctx.save(); ctx.globalAlpha = hid ? 0.45 : 0.9; ctx.translate(Math.round(s.x), Math.round(hid ? s.base - FH * 0.6 : b.top)); if (AIR[s.state] && s.state !== "zip") ctx.translate(0, s.state === "chute" ? 0 : 0); drawFigure(ctx, s.kind, "stand", { heat: S.t % 30 < 15 ? "#ffa94d" : "#ff922b" }); ctx.restore(); }
-      for (const n of ss.npcs) if (!n.gone && !n.hit && n.k === "decoy" && n.up > 0.2) { ctx.save(); ctx.globalAlpha = 0.8; ctx.translate(n.x, FAR - FH * n.up); drawFigure(ctx, "decoy", "stand", { heat: "#4dabf7" }); ctx.restore(); } }
+      for (const s of ss.list) if (s.alive && s.state !== "train") { const b = eBox(s), hid = !b.vis; ctx.save(); ctx.globalAlpha = hid ? 0.45 : 0.9; ctx.translate(Math.round(s.x), Math.round(hid ? s.base - FH * (s.k || 1) * 0.6 : b.top)); if (!AIR[s.state]) ctx.scale(s.k || 1, s.k || 1); drawFigure(ctx, s.kind, "stand", { heat: S.t % 30 < 15 ? "#ffa94d" : "#ff922b" }); ctx.restore(); }
+      for (const n of ss.npcs) if (!n.gone && !n.hit && n.k === "decoy" && n.up > 0.2) { ctx.save(); ctx.globalAlpha = 0.8; const L = LANES[n.lane || 0]; ctx.translate(n.x, L.base - FH * L.k * n.up); ctx.scale(L.k, L.k); drawFigure(ctx, "decoy", "stand", { heat: "#4dabf7" }); ctx.restore(); } }
     if (ss.fog > 0) { ctx.fillStyle = `rgba(235,246,255,${0.7 * ss.fog})`; ctx.fillRect(0, 0, VW, VH); ctx.fillStyle = `rgba(255,255,255,${0.5 * ss.fog})`; for (let i = 0; i < 26; i++) { const x = (i * 97) % VW, y = (i * 61) % VH; ctx.beginPath(); ctx.arc(x, y, 3 + (i % 4), 0, 7); ctx.fill(); }
       if (ss.fog > 0.45) txt(ctx, "LENS FOGGED: HOLD K TO WIPE", VW / 2, 228, 10, "#1864ab"); }
     if (sc.wipe > 0) { ctx.fillStyle = "rgba(255,255,255,.25)"; ctx.fillRect(((12 - sc.wipe) / 12) * VW - 30, 0, 30, VH); }
@@ -1049,34 +1095,38 @@
 
   /* ---------- test hooks for the nests (tools/check_game4.js) ---------- */
   const curSS = () => S && S.scope && S.scope.nest.sentries;
+  const aimHere = (x, y) => { const a = S.kit.steady ? 2.5 : 5.5; S.stop = 0; S.scope.x = x - a * Math.sin((S.t + 1) / 23); S.scope.y = y - a * 0.8 * Math.sin((S.t + 1) / 31 + 1); S.scope.cd = 0; return true; };
   const snipeHook = {
     nests: () => S ? S.ents.filter(e => e.t === "nest").map(e => ({ x: e.x, id: e.id, alive: e.sentries.list.filter(s => s.alive).length, left: foesLeft(e.sentries), total: e.sentries.plan.total, ko: e.sentries.stat.ko, score: e.sentries.stat.score, gate: e.sentries.gate, won: e.sentries.gate, card: !!e.sentries.card, mission: e.sentries.mis.k, mis: Object.assign({}, e.sentries.mis), queue: e.sentries.queue.length, kinds: e.sentries.list.filter(s => s.alive).map(s => s.kind) })) : [],
     snipe: () => S && snipeTotals(),
-    foes: () => { const ss = curSS(); return ss ? ss.list.filter(s => s.alive).map(s => ({ id: s.id, kind: s.kind, state: s.state, x: s.x, y: s.y, hp: s.hp, revived: !!s.revived })) : []; },
+    foes: () => { const ss = curSS(); return ss ? ss.list.filter(s => s.alive).map(s => ({ id: s.id, kind: s.kind, state: s.state, x: s.x, y: s.y, hp: s.hp, revived: !!s.revived, lane: s.lane })) : []; },
     bodies: () => { const ss = curSS(); return ss ? ss.list.filter(s => !s.alive).map(s => ({ id: s.id, kind: s.kind, healer: s.healer, land: !!(s.rag && s.rag.land) })) : []; },
     /* hold everyone still except the one given (so only that one can act) */
     quiet: keep => { const ss = curSS(); if (!ss) return; S.incoming = []; ss.qt = 1e9; ss.vehOff = true; ss.veh = null; ss.trans = null; ss.train = null; ss.list.forEach(q => { if (q.alive && q.id !== keep && q !== S.scope.forced) { if (!AIR[q.state]) { q.state = "hide"; q.x = q.kind === "fox" ? q.x : q.at; } q.st = 0; q.hold = 99999; q.freeze = AIR[q.state] ? true : q.freeze; } }); },
     /* the arrivals all come at once, standing beside a rock (quick tests) */
-    rush: () => { const ss = curSS(); if (!ss) return; while (ss.queue.length) { const a = ss.queue.shift(), [at, side] = freeSlot(ss); newFoe(ss, a.kind === "jet" ? "rifle" : a.kind, at, side, { state: "peek", x: at + side * 36, st: 0, hold: 9999 }); } if (ss.trans) { ss.trans.drops.forEach(d => { const [at, side] = freeSlot(ss); newFoe(ss, d.kind, at, side, { state: "peek", x: at + side * 36, hold: 9999 }); }); ss.trans = null; }
-      ss.list.forEach(q => { if (q.alive && AIR[q.state]) { q.state = "peek"; q.base = FAR; q.x = q.at + q.side * 36; q.y = undefined; q.hold = 9999; } }); ss.train = null; },
+    rush: () => { const ss = curSS(); if (!ss) return; while (ss.queue.length) { const a = ss.queue.shift(), [at, side] = freeSlot(ss); newFoe(ss, a.kind === "jet" ? "rifle" : a.kind, at, side, { state: "peek", x: slotX(ss, at, side), st: 0, hold: 9999 }); } if (ss.trans) { ss.trans.drops.forEach(d => { const [at, side] = freeSlot(ss); newFoe(ss, d.kind, at, side, { state: "peek", x: slotX(ss, at, side), hold: 9999 }); }); ss.trans = null; }
+      ss.list.forEach(q => { if (q.alive && AIR[q.state]) { q.state = "peek"; q.base = LANES[laneOf(ss, q.at)].base; q.k = LANES[laneOf(ss, q.at)].k; q.lane = laneOf(ss, q.at); q.x = slotX(ss, q.at, q.side); q.y = undefined; q.hold = 9999; } }); ss.train = null; },
     exitScope: () => { if (S && S.scope) { S.scope.nest.sentries.card = null; S.scope = null; cardOut(null); } },
     fx: () => S ? S.hfx.map(f => f.k + (f.head ? "-head" : "")) : [],
     incoming: () => S ? S.incoming.length : 0,
-    forceAim: tgt => { const ss = curSS(); if (!ss) return -1; const al = ss.list.filter(q => q.alive), i = al.findIndex(q => ["rifle", "shield", "fox"].includes(q.kind) && !AIR[q.state]); if (i < 0) return -1; const s = al[i]; s.freeze = false; if (s.kind !== "fox") s.x = s.at + s.side * 36; s.state = "aim"; s.st = 0; s.hold = 9999; s.tgt = tgt || null; S.scope.forced = s; return i; },
-    forceState: (i, st, hold) => { const ss = curSS(); const s = ss && ss.list.filter(q => q.alive)[i]; if (!s) return; s.freeze = false; s.x = s.at + s.side * 36; s.state = st; s.st = 0; s.hold = hold || 9999; S.scope.forced = s; },
+    forceAim: tgt => { const ss = curSS(); if (!ss) return -1; const al = ss.list.filter(q => q.alive), i = al.findIndex(q => ["rifle", "shield", "fox"].includes(q.kind) && !AIR[q.state]); if (i < 0) return -1; const s = al[i]; s.freeze = false; if (s.kind !== "fox") s.x = slotX(ss, s.at, s.side); s.state = "aim"; s.st = 0; s.hold = 9999; s.tgt = tgt || null; S.scope.forced = s; return i; },
+    forceState: (i, st, hold) => { const ss = curSS(); const s = ss && ss.list.filter(q => q.alive)[i]; if (!s) return; s.freeze = false; s.x = slotX(ss, s.at, s.side); s.state = st; s.st = 0; s.hold = hold || 9999; S.scope.forced = s; },
     expose: (i, on) => { const ss = curSS(); const s = ss && ss.list.filter(q => q.alive)[i]; if (s) s.expose = on ? 9999 : 0; },
-    moveFoe: (i, rock, side) => { const ss = curSS(); const s = ss && ss.list.filter(q => q.alive)[i]; if (!s) return; s.at = ss.rocks[rock]; s.side = side; s.tx = s.x = s.at + side * 36; s.range = rangeAt(ss, s.at); },
-    aimNpc: (k, i) => { const ss = curSS(); const n = ss && ss.npcs.filter(q => q.k === k)[i || 0]; if (!n) return false; const a = S.kit.steady ? 2.5 : 5.5, y = k === "sci" ? FAR - 6 : FAR - FH * n.up + 14 - (rangeAt(ss, n.at) / 100 - 1) * 8;
-      S.stop = 0; S.scope.x = n.x - a * Math.sin((S.t + 1) / 23); S.scope.y = y - a * 0.8 * Math.sin((S.t + 1) / 31 + 1); S.scope.cd = 0; return true; },
+    moveFoe: (i, rock, side) => { const ss = curSS(); const s = ss && ss.list.filter(q => q.alive)[i]; if (!s) return; s.at = ss.rocks[rock]; s.side = side; s.tx = s.x = slotX(ss, s.at, side); s.range = rangeAt(ss, s.at); s.lane = laneOf(ss, s.at); s.base = LANES[s.lane].base; s.k = LANES[s.lane].k; },
+    aimNpc: (k, i) => { const ss = curSS(); const n = ss && ss.npcs.filter(q => q.k === k)[i || 0]; if (!n) return false; const L = LANES[n.lane || 0];
+      const y = k === "sci" ? SCI_BASE - 14 : L.base - FH * L.k * n.up + 14 * L.k - laneDrop(n.lane || 0); return aimHere(n.x, y); },
+    /* aim at a barrel, or at a rock low down (allowing for the row's drop) */
+    aimBarrel: i => { const ss = curSS(), b = ss && ss.barrels[i || 0]; if (!b) return false; return aimHere(b.x, LANES[b.lane].base - 8 * LANES[b.lane].k - laneDrop(b.lane)); },
+    aimRock: x => { const ss = curSS(); if (!ss) return false; const i = ss.rocks.indexOf(x), lane = ss.rockLane[i]; return aimHere(x, LANES[lane].base - 10 * LANES[lane].k - laneDrop(lane)); },
     setRockets: n => { if (S) S.rockets = n; },
     /* friendly scientists walk in front of the enemies (a rescue mission): tests that aim at an enemy take them away first */
     clearSci: () => { const ss = curSS(); if (ss) ss.npcs = ss.npcs.filter(n => n.k !== "sci"); },
     /* send the medic to a knocked-out enemy once the body has landed (his own choice is random, so tests use this) */
     medicTo: () => { const ss = curSS(); if (!ss) return false; const m = ss.list.find(q => q.alive && q.kind === "medic"), body = ss.list.find(q => !q.alive && q.canRevive && q.rag && q.rag.land && !q.healer);
-      if (!m || !body) return false; m.freeze = false; body.healer = m.id; m.body = body.id; m.tx = body.rag.x + (body.rag.x > m.x ? -12 : 12); m.state = "run"; m.st = 0; return true; },
+      if (!m || !body) return false; m.freeze = false; body.healer = m.id; m.body = body.id; m.tx = body.rag.x + (body.rag.x > m.x ? -12 : 12); m.bodyLane = body.lane; m.state = "run"; m.st = 0; return true; },
     rocks: () => { const ss = curSS(); return ss ? ss.rocks.slice() : []; },
     aimAt: (i, part = "body") => { const ss = curSS(); if (!ss) return false; const s = ss.list.filter(q => q.alive)[i || 0]; if (!s) return false;
-      if (!AIR[s.state]) { if (s.state !== "aim") { s.state = s.kind === "fox" ? "aim" : "peek"; s.st = 0; s.hold = 9999; } s.hideIn = 0; if (s.kind !== "fox") s.x = s.at + s.side * 36; if (s.kind === "shield") s.expose = 9999; } else s.freeze = true;
+      if (!AIR[s.state]) { if (s.state !== "aim") { s.state = s.kind === "fox" ? "aim" : "peek"; s.st = 0; s.hold = 9999; } s.hideIn = 0; if (s.kind !== "fox") s.x = slotX(ss, s.at, s.side); if (s.kind === "shield") s.expose = 9999; } else s.freeze = true;
       S.stop = 0; const b = eBox(s), drop = dropOf(s), a = S.kit.steady ? 2.5 : 5.5; const tx = s.x, ty = (part === "head" ? (b.top + b.head) / 2 : (b.head + b.bot) / 2) - drop;
       S.scope.x = tx - a * Math.sin((S.t + 1) / 23); S.scope.y = ty - a * 0.8 * Math.sin((S.t + 1) / 31 + 1); S.scope.cd = 0; return true; },
     aimPoint: (x, y) => { if (!S || !S.scope) return; const a = S.kit.steady ? 2.5 : 5.5; S.stop = 0; S.scope.x = x - a * Math.sin((S.t + 1) / 23); S.scope.y = y - a * 0.8 * Math.sin((S.t + 1) / 31 + 1); S.scope.cd = 0; },
