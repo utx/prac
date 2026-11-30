@@ -49,12 +49,12 @@
     if (w === 1) { start = ["rifle", pick(["rifle", "medic"])]; arrive = [["run", "rifle"], ["chute", "rifle"]]; }
     else if (w === 2) { start = ["rifle", "shield", pick(["rifle", "medic"])]; arrive = [pick([["zip", "rifle"], ["run", "shield"]]), pick([["jet", "jet"], ["chute", "rifle"]])]; }
     else if (w === 3) { start = ["rifle", "mortar", pick(["shield", "medic"])]; arrive = [["chute", "rifle"], pick([["zip", "shield"], ["run", "rifle"]]), ["jet", "jet"]]; }
-    else { start = ["rifle", "mortar", "shield", "medic"]; arrive = [["chute", "rifle"], ["zip", "shield"], ["jet", "jet"]]; }
+    else { start = ["rifle", "mortar", pick(["shield", "medic"])]; arrive = [["chute", "rifle"], ["zip", "shield"], ["jet", "jet"]]; }
     if (mission === "duel") start[0] = "fox";
     if (mission === "train") arrive = Array.from({ length: w === 2 ? 2 : 3 }, () => ["train", "rifle"]).concat(arrive.filter(a => a[0] === "jet"));
     const all = start.concat(arrive.map(a => a[1]));
-    return { mission, start, arrive, total: all.length, need: all.reduce((a, k) => a + FOE[k].hp, 0), decoys: w === 1 ? 1 : 2,
-      scientists: mission === "rescue" ? (w === 1 ? 2 : 3) : 0, barrels: mission === "demo" ? 3 : w >= 2 ? 1 : 0 };
+    return { mission, start, arrive, total: all.length, need: all.reduce((a, k) => a + FOE[k].hp, 0), decoys: w === 1 ? 0 : 1,
+      scientists: mission === "rescue" ? (w === 1 ? 2 : 3) : 0, barrels: mission === "demo" ? 2 : 0 };
   }
   const rangeAt = (ss, x) => { const i = ss.rocks.indexOf(nearRock(ss.rocks, x)); return ss.ranges[(i + ss.nest.id) % ss.ranges.length]; };
   let FID = 0;
@@ -132,7 +132,7 @@
     n.spun = n.spun || !S.scope.wheel && !show;
     S.msgs = []; S.pip = null;
     const left = foesLeft(ss);
-    msg(`${MISSIONS[ss.plan.mission].name.toUpperCase()}: knock out all ${left} to win the round`, 170, "#ffe066");
+    msg(`Knock out all ${left} to win the round`, 120, "#ffe066");
     say(n.entered ? `Back again! ${left} still to knock out.` : `Pip here, your spotter! ${ss.list.filter(q => q.alive).length} on the ridge${ss.queue.length ? `, ${ss.queue.length} more coming` : ""}. Knock out every one to win!`, 2);
     n.entered = true;
     if (S.kit.steady && !S.tipSteady) { S.tipSteady = true; msg("STEADY SCOPE: half the sway, from your briefing", 140, "#8ce99a"); }
@@ -159,7 +159,7 @@
   const cardUp = sc => !!(sc && (sc.wheel || sc.intro || sc.nest.sentries.card));
 
   /* ---------- Pip the parrot, the spotter (our own character) ---------- */
-  function say(t, prio = 1) { if (!S) return; const p = S.pip; if (p && p.t < 140 && p.prio > prio) return; S.pip = { text: t, t: 0, prio }; }
+  function say(t, prio = 1) { if (!S || prio < 2) return; const p = S.pip; if (p && p.t < 150 && p.prio > prio) return; S.pip = { text: t, t: 0, prio }; }
 
   /* ---------- where things are (hit boxes) ---------- */
   const sway = () => { const a = S.kit.steady ? 2.5 : 5.5; return [S.scope.x + a * Math.sin(S.t / 23), S.scope.y + a * 0.8 * Math.sin(S.t / 31 + 1)]; };
@@ -221,7 +221,7 @@
     const st = ss.stat, head = y <= b.head, dir = x < s.x ? 1 : -1;
     s.hp -= head ? 2 : 1; S.coins += head ? 3 : 1; st.hits++; st.streak++; st.best = Math.max(st.best, st.streak); s.flash = 9;
     let p = 0;
-    if (s.state === "aim" || s.state === "hover" || s.state === "load" || s.taim != null) { S.coins += 2; st.first++; p += 50; S.hfx.push({ k: "pop", x: s.x, y: b.top - 46, text: "SHOT FIRST! +50", c: "#8ce99a", t: -4 }); }
+    if (s.state === "aim" || s.state === "hover" || s.state === "load" || s.taim != null) { S.coins += 2; st.first++; p += 50; s.first = true; }
     burst(x, y, head ? "#ff3b3b" : "#ffd43b", head ? 18 : 12);
     if (head) S.hfx.push({ k: "ring", x, y, t: 0 });
     S.stop = head ? 9 : 6; S.shake = head ? 10 : 6;
@@ -247,16 +247,16 @@
     let p = (extra || 0) + (head ? 250 : 100) + (st.streak >= 3 ? 25 * st.streak : 0);
     if (s.kind === "fox") p += 400;
     const v = pts(ss, p);
-    if (word) S.hfx.push({ k: "mark", x: s.x, y: b.head - 2, head, t: 0 }, { k: "pop", x: s.x, y: b.top - 12, text: word, sub: `+${v}${st.streak >= 3 ? ` (STREAK x${st.streak})` : ""}`, c: head ? "#ff4d4d" : s.wasAir ? "#74c0fc" : "#ffffff", t: 0 });
+    let combo = "";
+    if (st.kstreak >= 2) { const n = st.kstreak; combo = ` · ${n === 2 ? "DOUBLE!" : n === 3 ? "TRIPLE!" : n === 4 ? "QUAD!" : "UNSTOPPABLE!"}`; pts(ss, 100 * (n - 1)); setTimeout(() => { beep(523, .08, "triangle"); beep(784, .1, "triangle"); beep(1046, .16, "triangle"); }, 120); }
+    if (word) S.hfx.push({ k: "mark", x: s.x, y: b.head - 2, head, t: 0 }, { k: "pop", x: s.x, y: b.top - 12, text: word, sub: `+${v}${s.first ? " · SHOT FIRST" : ""}${combo}`, c: head ? "#ff4d4d" : s.wasAir ? "#74c0fc" : "#ffffff", t: 0 });
     if (head) S.hfx.push({ k: "helmet", x: s.x, y: b.top, vx: dir * 1.4, vy: -3.2, t: 0, kind: s.kind });
     if (s.kind === "fox") S.hfx.push({ k: "pop", x: s.x, y: b.top - 30, text: "THE FOX IS DOWN!", c: "#9be15d", t: -10 });
-    if (st.kstreak >= 2) { const n = st.kstreak, call = n === 2 ? "DOUBLE!" : n === 3 ? "TRIPLE!" : n === 4 ? "QUAD!" : "UNSTOPPABLE!", c = pts(ss, 100 * (n - 1));
-      S.hfx.push({ k: "pop", x: VW / 2, y: 92, text: call, sub: `COMBO +${c}`, c: "#ff922b", t: -6, big: true }); setTimeout(() => { beep(523, .08, "triangle"); beep(784, .1, "triangle"); beep(1046, .16, "triangle"); }, 120); }
     if (ss.qt > 240) ss.qt = 240;
     if (s.kind === "fox" && ss.mis.k === "duel") missionDone(ss);
     if (s.onTrain && ss.mis.k === "train" && !ss.list.some(q => q.alive && q.state === "train") && !ss.queue.some(a => a.how === "train") && !ss.mis.failed) missionDone(ss);
     const left = foesLeft(ss);
-    say(left === 0 ? "That's the last one! ROUND WON!" : left === 1 ? "One left! Finish it!" : s.kind === "medic" ? "Medic down! No more wake-ups." : pickOne([`Got him! ${left} to go.`, `Nice! ${left} left.`, `Down he goes! ${left} more.`]), 1);
+    if (left === 1) say("One left! Finish it!", 2);
   }
   function foxMove(ss, s) {
     const o = [0, 1, 2].filter(i => i !== s.at), i = o[Math.floor(Math.random() * o.length)];
@@ -305,7 +305,8 @@
   function dropChute(ss, x, y, kind) { const [at, side] = freeSlot(ss, x); newFoe(ss, kind || "rifle", at, side, { state: "chute", x, y, st: 0 }); beep(600, .05, "triangle"); }
   function vehTick(ss) {
     const w = S.G.world;
-    if (!ss.veh && !ss.vehOff && !ss.gate) { if (ss.vt === undefined) ss.vt = 260 + Math.floor(Math.random() * 160); if (--ss.vt <= 0) { spawnVeh(ss); ss.vt = 480 - 40 * w + Math.floor(Math.random() * 240); } }
+    const busy = ss.trans || ss.train || ss.list.some(q => q.alive && AIR[q.state]);
+    if (!ss.veh && !ss.vehOff && !ss.gate && w >= 2 && !busy) { if (ss.vt === undefined) ss.vt = 700 + Math.floor(Math.random() * 300); if (--ss.vt <= 0) { spawnVeh(ss); ss.vt = 1100 - 60 * w + Math.floor(Math.random() * 400); } }
     const T = ss.trans;
     if (T) { T.st++; if (T.flash > 0) T.flash--;
       if (T.dead) { if (T.st > 6) ss.trans = null; }
@@ -343,7 +344,7 @@
     const st = ss.stat, hatch = v.k === "tank" && y < v.y - 16 && Math.abs(x - v.x) < 7, dmg = hatch ? 2 : 1;
     v.hp -= dmg; v.flash = 8; st.hits++; st.streak++; st.best = Math.max(st.best, st.streak); S.coins += 1;
     let p = hatch ? 100 : 50;
-    if (v.aim) { p += 50; st.first++; v.aim = false; if (v.k === "heli") v.state = "out"; S.hfx.push({ k: "pop", x: v.x, y: v.y - 40, text: "SHOT FIRST! +50", c: "#8ce99a", t: -4 }); }
+    if (v.aim) { p += 50; st.first++; v.aim = false; if (v.k === "heli") v.state = "out"; }
     const shown = pts(ss, p);
     S.hfx.push({ k: "mark", x, y, head: hatch, t: 0 }, { k: "pop", x: v.x, y: v.y - 14, text: hatch ? "HATCH HIT! x2" : "HIT!", sub: `+${shown}`, c: hatch ? "#ff4d4d" : "#fff", t: 0 });
     burst(x, y, "#ffd43b", 10); S.stop = 5; S.shake = Math.max(S.shake, 6); beep(784, .07, "triangle", .06);
@@ -353,7 +354,7 @@
     if (v.dead) return; const st = ss.stat; v.dead = true; v.st = 0; v.hp = 0;
     const mega = pts(ss, VEH[v.k].pts); st.ko++; st.veh++; st.boom = (st.boom || 0) + 1; S.coins += 10;
     boom(v.x, v.y - (v.k === "tank" ? 12 : 0), v.k === "tank");
-    S.hfx.push({ k: "pop", x: VW / 2, y: 70, text: rocket ? "ROCKET KILL!" : "MEGA KILL!", sub: `+${mega}`, c: "#ff922b", t: -2, big: true }, { k: "pop", x: v.x, y: v.y - 30, text: VEH[v.k].name, c: "#fff3bf", t: -14 });
+    S.hfx.push({ k: "pop", x: VW / 2, y: 70, text: rocket ? "ROCKET KILL!" : "MEGA KILL!", sub: `${VEH[v.k].name} +${mega}`, c: "#ff922b", t: -2, big: true });
     if (v.k === "plane" && v.drops && v.drops.length) { v.drops.forEach((d, i) => dropChute(ss, v.x + (i - (v.drops.length - 1) / 2) * 22, v.y + 6, d.kind)); v.drops = []; say("The plane's down! The paratroopers bailed out: get them!", 3); }
     else say(pickOne(["KABOOM! That was a big one.", "Vehicle down! Mega points!", "Whoa! Nice blast!"]), 2);
   }
@@ -365,15 +366,17 @@
   }
 
   /* ---------- arrivals during the round: running in, parachutes, ziplines, jetpacks, the train ---------- */
+  const MAXUP = w => w === 1 ? 2 : 3;
   function arrivals(ss) {
     if (!ss.queue.length) return;
+    if (ss.list.filter(q => q.alive).length >= MAXUP(ss.w)) { ss.qt = Math.max(ss.qt, 120); return; }
     if (!ss.list.some(q => q.alive) && ss.qt > 90) ss.qt = 90;            /* nobody left on the ridge: the next ones come quickly */
     if (--ss.qt > 0) return;
     const a = ss.queue[0];
     if (a.how === "chute") { if (ss.trans) { ss.qt = 60; return; } const g = []; while (ss.queue.length && ss.queue[0].how === "chute") g.push(ss.queue.shift()); launchTransport(ss, g); }
     else if (a.how === "train") { if (ss.train) { ss.qt = 60; return; } const g = []; while (ss.queue.length && ss.queue[0].how === "train") g.push(ss.queue.shift()); launchTrain(ss, g); }
     else { ss.queue.shift(); spawnArrival(ss, a); }
-    ss.qt = 320 + Math.floor(Math.random() * 160) - 20 * ss.w;
+    ss.qt = 420 + Math.floor(Math.random() * 180) - 20 * ss.w;
   }
   function spawnArrival(ss, a) {
     const dir = Math.random() < .5 ? 1 : -1, edge = dir > 0 ? -14 : VW + 14;
@@ -862,8 +865,8 @@
     /* each place's weather and light */
     if (bg === "foundry") { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); for (let y = 90; y < FAR + 20; y += 3) ctx.drawImage(S.cv, 0, y, VW, 3, Math.round(Math.sin(S.t / 9 + y / 7) * 1.6), y, VW, 3); ctx.restore();
       for (let i = 0; i < 6; i++) { const x = (i * 83 + S.t * 1.3) % VW, y = FAR - ((S.t * 0.7 + i * 40) % 120); ctx.fillStyle = i % 2 ? "#ffd43b" : "#ff922b"; ctx.fillRect(x, y, 2, 2); } }
-    if (B.rain || bg === "storm") { ctx.strokeStyle = "rgba(180,200,255,.35)"; ctx.lineWidth = 1; ctx.beginPath(); for (let i = 0; i < 40; i++) { const x = (i * 53 + S.t * 3) % (VW + 40) - 20, y = (i * 37 + S.t * 9) % VH; ctx.moveTo(x, y); ctx.lineTo(x - 3, y + 9); } ctx.stroke(); }
-    if (bg === "peaks" || bg === "icecave") { ctx.fillStyle = "rgba(255,255,255,.8)"; for (let i = 0; i < 30; i++) { const x = (i * 71 + S.t * (bg === "peaks" ? 2.2 : 0.4)) % VW, y = (i * 43 + S.t * 0.8 + Math.sin(S.t / 30 + i) * 6) % VH; ctx.fillRect(x, y, 2, 2); } }
+    if (B.rain || bg === "storm") { ctx.strokeStyle = "rgba(180,200,255,.35)"; ctx.lineWidth = 1; ctx.beginPath(); for (let i = 0; i < 16; i++) { const x = (i * 131 + S.t * 3) % (VW + 40) - 20, y = (i * 37 + S.t * 9) % VH; ctx.moveTo(x, y); ctx.lineTo(x - 3, y + 9); } ctx.stroke(); }
+    if (bg === "peaks" || bg === "icecave") { ctx.fillStyle = "rgba(255,255,255,.8)"; for (let i = 0; i < 14; i++) { const x = (i * 149 + S.t * (bg === "peaks" ? 2.2 : 0.4)) % VW, y = (i * 43 + S.t * 0.8 + Math.sin(S.t / 30 + i) * 6) % VH; ctx.fillRect(x, y, 2, 2); } }
     if (bg === "mesa" && S.t % 900 < 300) { const x = (S.t % 900) * 1.8 - 30; ctx.strokeStyle = "#a0703c"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, FAR - 6, 6, S.t / 4, S.t / 4 + 5); ctx.stroke(); ctx.beginPath(); ctx.arc(x, FAR - 6, 3, S.t / 3, S.t / 3 + 4); ctx.stroke(); }
     const lights = []; S.hfx.forEach(f => { if (f.k === "muzzle" && f.t < 8) lights.push([f.x, f.y, 50, 1]); if (f.k === "boom" && f.t < 40) lights.push([f.x, f.y, 160, 1]); if (f.k === "flashpt") lights.push([f.x, f.y, 40, 0.8]);
       if (f.k === "flare") { const fy = Math.max(40, f.y - f.t * 2), a = f.t < 150 ? 1 : 1 - (f.t - 150) / 50; lights.push([f.x + Math.sin(f.t / 20) * 10, fy, 280, a]); } });
@@ -875,7 +878,7 @@
     /* visors glow in the dark */
     if (B.dark || bg === "storm" || bg === "skyline") for (const s of ss.list) if (s.alive && !AIR[s.state]) { const b = eBox(s); if (b.vis && b.top + 7 < s.base) { ctx.fillStyle = "#ff2b2b"; ctx.fillRect(s.x - 4, b.top + 7, 3, 1); ctx.fillRect(s.x + 1, b.top + 7, 3, 1); } }
     /* jungle leaves sway across the view */
-    if (bg === "jungle") for (const [lx, ly, len, ph] of [[60, -10, 110, 0], [250, -20, 95, 2], [430, -8, 120, 4], [150, 270, -80, 1]]) { const a = Math.sin(S.t / 55 + ph) * 0.45;
+    if (bg === "jungle") for (const [lx, ly, len, ph] of [[30, -14, 100, 0], [452, -10, 105, 3]]) { const a = Math.sin(S.t / 55 + ph) * 0.45;
       ctx.save(); ctx.translate(lx, ly); ctx.rotate(a + (len < 0 ? Math.PI : 0)); const L2 = Math.abs(len); ctx.fillStyle = K; ctx.beginPath(); ctx.ellipse(0, L2 / 2, 23, L2 / 2 + 1, 0, 0, 7); ctx.fill(); ctx.fillStyle = "#237a35"; ctx.beginPath(); ctx.ellipse(0, L2 / 2, 22, L2 / 2, 0, 0, 7); ctx.fill();
       ctx.strokeStyle = "#51cf66"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, L2); for (let k = 12; k < L2; k += 14) { ctx.moveTo(0, k); ctx.lineTo(-14, k + 8); ctx.moveTo(0, k); ctx.lineTo(14, k + 8); } ctx.stroke(); ctx.restore(); }
     /* thermal scope: everyone glows hot, even through cover, darkness, fog and leaves; decoys show cold */
@@ -934,14 +937,12 @@
     const M = MISSIONS[ss.mis.k], ms = ss.mis.done ? "✓" : ss.mis.failed ? "✗" : "";
     txt(ctx, `${M.name.toUpperCase()} ${ms}`, VW - 8, 26, 8, ss.mis.done ? "#9be15d" : ss.mis.failed ? "#ff8787" : "#ffe066", "right");
     if (ss.truck && !ss.truck.dead) txt(ctx, `TRUCK ${"■".repeat(ss.truck.hp)}`, VW - 8, 40, 8, "#8ce99a", "right");
-    const near = need => S.rounds < need;
-    if (near(Math.min(foesLeft(ss), 3)) && S.rounds < foesLeft(ss) && S.t % 60 < 40) txt(ctx, `${S.rounds} rounds for ${foesLeft(ss)} enemies: make them count!`, VW / 2, 44, 8, "#ffb3b3");
   }
   function drawPipBox(ctx) {
     const p = S.pip, x = VW - 40, y = VH - 64;
     drawPip(ctx, x, y, S.t);
-    if (!p || p.t > 200) return;
-    const a = p.t < 6 ? p.t / 6 : p.t > 180 ? 1 - (p.t - 180) / 20 : 1;
+    if (!p || p.t > 170) return;
+    const a = p.t < 6 ? p.t / 6 : p.t > 150 ? 1 - (p.t - 150) / 20 : 1;
     ctx.save(); ctx.globalAlpha = a; ctx.font = 'bold 8px "Courier New", monospace';
     const words = p.text.split(" "), lines = []; let line = ""; for (const wd of words) { const t2 = line ? line + " " + wd : wd; if (ctx.measureText(t2).width > 170 && line) { lines.push(line); line = wd; } else line = t2; } lines.push(line);
     const bw = 182, bh = 8 + lines.length * 10, bx = x - bw - 4, by = y - bh + 14;
@@ -1008,7 +1009,7 @@
       if (f.k === "muzzle") { const a = 1 - f.t / 26; ctx.fillStyle = `rgba(255,212,59,${a})`; ctx.beginPath(); ctx.arc(f.x - 18, f.y + 3, Math.max(1, 6 - f.t * 0.15), 0, 7); ctx.fill(); continue; }
       if (f.k === "whoosh") { const a = 1 - f.t / 26; ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(VW / 2 - 60 + f.t * 6, 100 + i * 8); ctx.lineTo(VW / 2 - 20 + f.t * 6, 100 + i * 8); ctx.stroke(); } continue; }
       if (f.k === "casing") { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.t * 0.5); ctx.fillStyle = K; ctx.fillRect(-2, -5, 5, 10); ctx.fillStyle = "#fab005"; ctx.fillRect(-1, -4, 3, 8); ctx.fillStyle = "#ffe066"; ctx.fillRect(-1, -4, 1, 8); ctx.restore(); continue; }
-      if (f.k === "smoke" && f.t >= 0) { const a = Math.max(0, 0.55 - f.t / 120); ctx.fillStyle = `rgba(210,210,215,${a})`; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(f.x + Math.sin(f.t / 9 + i) * 8 + i * 6 - 9, f.y - f.t * 0.9 - i * 6, 6 + f.t * 0.25 + i * 2, 0, 7); ctx.fill(); } continue; }
+      if (f.k === "smoke" && f.t >= 0) { const a = Math.max(0, 0.3 - f.t / 150); ctx.fillStyle = `rgba(210,210,215,${a})`; for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.arc(f.x + Math.sin(f.t / 9 + i) * 6 + i * 6 - 6, f.y - f.t * 0.7 - i * 5, 4 + f.t * 0.12 + i * 2, 0, 7); ctx.fill(); } continue; }
       if (f.k === "clang") { const a = 1 - f.t / 26; ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 2; for (let i = 0; i < 6; i++) { const an = i * 1.05; ctx.beginPath(); ctx.moveTo(f.x + Math.cos(an) * 4, f.y + Math.sin(an) * 4); ctx.lineTo(f.x + Math.cos(an) * (8 + f.t), f.y + Math.sin(an) * (8 + f.t)); ctx.stroke(); } txt(ctx, "CLANG!", f.x, f.y - 14 - f.t * 0.5, 12, "#e9ecef"); continue; }
       if (f.k === "ouch") {
         const a = 1 - f.t / 50; ctx.fillStyle = f.lost ? `rgba(255,0,0,${0.45 * a})` : `rgba(80,180,255,${0.35 * a})`; ctx.fillRect(0, 0, VW, VH);
