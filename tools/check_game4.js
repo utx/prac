@@ -156,7 +156,13 @@ const SOLVE = {
   "m-frac-2": d => d.total * d.n / d.d,
   "m-frac-3": d => Math.abs(d.n * d.a / d.b - d.s),
   "m-frac-4": d => d.form === "whole" ? d.k * d.b1 * d.a / d.b - d.k : d.form === "rest" ? d.T0 * (1 - 1 / d.p) * (1 - 1 / d.q) : (d.n + d.add) * d.a / d.b - d.s,
-  "m-data-1": d => d.form === "column" ? d.vals[d.i] - d.vals[d.j] : (d.a + d.b) * d.k,
+  "m-data-1": (d, q) => {   /* worked out from the picture itself: the bars' drawn values and heights, or the drawn rows of symbols */
+    const bars = [...q.stem.matchAll(/<rect x="[\d.]+" y="([\d.]+)" width="36" height="([\d.]+)"[^>]*data-v="([^"]+)"/g)].map(m => ({ h: +m[2], v: m[3] }));
+    if (d.form === "partial") { if (bars.map(b => b.v).join() !== d.vals.join()) return { error: "bars not drawn from the data" }; const v = bars.map(b => +b.v); return v[d.i] + v[d.j] - v[d.c]; }
+    if (d.form === "noscale") { const per = d.vals[d.t] / bars[d.t].h; const v = Math.round(bars[d.a].h * per * 1000) / 1000; if (/>\d+</.test(q.stem.replace(/<text[^>]*>[^<]*(Red|Blue|Green|Gold|Pink|Mon|Tue|Wed|Thu|Fri|Ari|Bo|Cy|Di|Ed|Hawks|Owls|Kites|Crows|Wrens)<\/text>/g, "").replace(new RegExp(`>${d.vals[d.t]}<`), ""))) return { error: "the scale should have no numbers" }; return v; }
+    if (d.form === "missing") { const seen = bars.filter(b => b.v !== "?").map(b => +b.v); if (bars.length !== 5 || bars.filter(b => b.v === "?").length !== 1) return { error: "one bar should be rubbed out" }; return d.total - seen.reduce((a, b) => a + b, 0); }
+    const rows = [...q.stem.matchAll(/<g data-v="([\d.]+)">/g)].map(m => +m[1]); if (rows.join() !== d.rows.join()) return { error: "rows not drawn from the data" };
+    return (rows[d.i] + rows[d.j] - rows[d.c]) * d.k; },
   "m-data-2": d => sum(d.v.map(r => r[d.asked])),
   "m-data-3": d => d.form === "chain" ? d.v[d.rA][d.cB] : d.syms[d.i] * d.total / sum(d.syms),
   "m-data-4": d => {

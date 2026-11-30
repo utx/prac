@@ -468,7 +468,7 @@ const TRACKS = [
     { ref: "PT2 Thinking Q7", what: "totals from a bar chart", rungs: [1, 2] },
     { ref: "PT3 Thinking Q7", what: "a table of packs with one swap", rungs: [2, 3] }],
   rungs: [
-    { title: "Read the scale", builds: "Gridlines that go up in 2s, 5s or 10s, and picture keys with half symbols. Then compare two bars.", traps: "counting each gridline as 1; giving one bar instead of the difference; reading half a symbol as a whole one." },
+    { title: "Read the scale", builds: "Working out the scale first, then two steps: graphs where only some gridlines have numbers (and bars stop half-way between lines), a graph with no numbers at all where one labelled bar gives the scale, a bar rubbed out that the total gives back, and picture keys of 4, 6 or 8 with half and quarter symbols.", traps: "counting each gridline as 1; guessing the lines go up in 5s or 10s; reading a half-way bar as the next line; adding the bars but not taking them from the total; reading a quarter symbol as a half." },
     { title: "One gap in each row", builds: "Totals tables where every gap is a single subtraction (the same method words every time).", traps: "adding the total in with the numbers; leaving the gap out of the total; taking a number from the wrong row." },
     { title: "A chain of gaps", builds: "Filling one gap opens the next: two steps. Also a picture graph whose key must be worked out from a total.", traps: "answering with the first number found; stopping one step early." },
     { title: "Which statements are correct?", builds: "Checking several claims about one graph, one at a time, each with a different calculation.", traps: "trusting a claim that is almost right; reading a bar between gridlines wrongly." }] },
@@ -800,26 +800,105 @@ gen("m-frac-4", "frac", 4, R => {
 });
 
 /* ---------- Graphs, tables and totals ---------- */
-gen("m-data-1", "data", 1, R => {
-  if (R.chance(0.55)) {
-    const s = R.pick([2, 5, 10]), max = s * 10, labels = R.pick([["Mon", "Tue", "Wed", "Thu", "Fri"], ["Ari", "Bo", "Cy", "Di", "Ed"], ["Red", "Blue", "Green", "Gold", "Pink"]]);
-    const thing = R.pick(["books borrowed", "laps swum", "cans collected", "tickets sold"]);
-    const vals = labels.map(() => s * R.int(1, 10));
-    const i = R.int(0, 4), j = (i + R.int(1, 4)) % 5;
-    vals[i] = s * R.int(4, 10); vals[j] = s * R.int(1, vals[i] / s - 2);
-    const d = vals[i] - vals[j];
-    const o = opts(R, d, [[d / s, `counted each gridline as 1 instead of ${s}`], [vals[i], `gave ${labels[i]}'s amount, not the difference`], [vals[i] + vals[j], "added the two bars instead of finding the difference"], [vals[j], `gave ${labels[j]}'s amount`]], String, 5, s);
-    return { form: "column", stem: `<p>The graph shows the number of ${thing}.</p>${colGraph(labels, vals, max, s, thing)}<p>How many more ${thing} for <b>${labels[i]}</b> than for <b>${labels[j]}</b>?</p>`, ...o, data: { form: "column", vals, i, j },
-      explain: `<p class="method"><b>Method:</b> Read the scale first: what is each gridline worth?</p><p>The gridlines go up in ${s}s. ${labels[i]}: ${vals[i]}. ${labels[j]}: ${vals[j]}. ${vals[i]} − ${vals[j]} = <b>${d}</b>.</p>${whyNot(o)}` };
+/* Step 1 of graphs (David, Nov 2026: the plain "how many more" column graph was "a bit too basic"): four kinds of graph that
+   each make you work out the scale first, then take two steps. Every bar or row is drawn from `data` (data-v on each bar). */
+function scaleGraph(labels, vals, o) {
+  /* o: { max, line (value of one gridline), every (label every n-th line; 0 = no numbers), tag: [index, text], gone: index, target } */
+  const gw = 64, W = 76 + labels.length * gw, H = 190, y = v => 205 - v * (H - 20) / o.max;
+  let g = "";
+  for (let k = 0, v = 0; v <= o.max + 1e-9; k++, v = k * o.line) {
+    const lab = o.every && k % o.every === 0;
+    g += `<line x1="50" x2="${W - 10}" y1="${y(v)}" y2="${y(v)}" stroke="${lab ? "#9aa5b8" : "#d3d9e3"}"${lab ? "" : ' stroke-dasharray="3 3"'}/>`;
+    if (lab) g += T(42, y(v) + 5, Math.round(v), 'text-anchor="end"');
   }
-  const k = R.pick([2, 4, 6, 10]), names = R.pick([["Apples", "Pears", "Plums", "Figs"], ["Kites", "Yo-yos", "Balls", "Dolls"], ["Lions", "Bears", "Seals", "Owls"]]);
-  const rows = names.map(nm => [nm, R.int(2, 12) / 2]);
-  const i = R.int(0, 3), j = (i + R.int(1, 3)) % 4;
-  if (rows[i][1] % 1 + rows[j][1] % 1 === 0) rows[i][1] += 0.5;
-  const tot = (rows[i][1] + rows[j][1]) * k, sym = rows[i][1] + rows[j][1];
-  const o = opts(R, tot, [[sym, "counted the symbols instead of using the key"], [Math.ceil(rows[i][1]) * k + Math.ceil(rows[j][1]) * k, "counted a half symbol as a whole one"], [rows[i][1] * k, `gave only ${names[i]}`], [(rows[i][1] + rows[j][1]) * k / 2, "used half the key for every symbol"]], String, 5, k / 2);
-  return { form: "picture", stem: `<p>The picture graph shows how many were sold at a stall.</p>${pictGraph(rows, `= ${k} sold`)}<p>How many <b>${names[i]}</b> and <b>${names[j]}</b> were sold altogether?</p>`, ...o, data: { form: "picture", k, a: rows[i][1], b: rows[j][1] },
-    explain: `<p class="method"><b>Method:</b> Read the key first: what is one symbol worth, and half a symbol?</p><p>One symbol = ${k}, so half a symbol = ${k / 2}. ${names[i]}: ${rows[i][1]} × ${k} = ${rows[i][1] * k}. ${names[j]}: ${rows[j][1]} × ${k} = ${rows[j][1] * k}. Total: <b>${tot}</b>.</p>${whyNot(o)}` };
+  labels.forEach((n, i) => { const x0 = 66 + i * gw;
+    if (i === o.gone) g += `<rect x="${x0}" y="${y(o.max)}" width="36" height="${205 - y(o.max)}" fill="#f1f3f5" stroke="${INK}" stroke-width="1.5" stroke-dasharray="5 4" data-v="?"/>` + T(x0 + 18, y(o.max / 2) + 8, "?", 'text-anchor="middle" font-size="22" font-weight="700"');
+    else g += `<rect x="${x0}" y="${y(vals[i])}" width="36" height="${205 - y(vals[i])}" fill="#5c8dd6" stroke="${INK}" stroke-width="1.5" data-v="${vals[i]}"/>`;
+    if (o.tag && o.tag[0] === i) g += `<rect x="${x0 - 6}" y="${y(vals[i]) - 26}" width="48" height="20" rx="5" fill="#fff3bf" stroke="${INK}"/>` + T(x0 + 18, y(vals[i]) - 11, o.tag[1], 'text-anchor="middle" font-size="13" font-weight="700"');
+    g += T(x0 + 18, 224, n, 'text-anchor="middle"'); });
+  g += `<line x1="50" x2="50" y1="${y(o.max)}" y2="205" stroke="${INK}" stroke-width="2"/><line x1="50" x2="${W - 10}" y1="205" y2="205" stroke="${INK}" stroke-width="2"/>`;
+  g += `<text x="14" y="120" font-size="13" fill="${INK}" text-anchor="middle" transform="rotate(-90 14 120)">${o.ylabel}</text>`;
+  return svg(W, 236, g, `a column graph of ${o.ylabel}${o.every ? "" : " with no numbers on its scale"}`);
+}
+/* a picture graph whose symbols can be cut into halves or quarters */
+function partGraph(rows, key, keyText) {
+  const wide = Math.max(...rows.map(r => Math.ceil(r[1]))), W = Math.max(270, 118 + wide * 32 + 10);
+  const sym = (x, y, part) => { const cx = x + 13, cy = y + 15, r = 13; if (part >= 1) return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#e8a33d" stroke="${INK}" stroke-width="1.5"/>`;
+    const a1 = -Math.PI / 2 + part * 2 * Math.PI, big = part > 0.5 ? 1 : 0;
+    return `<path d="M${cx} ${cy} L${cx} ${cy - r} A${r} ${r} 0 ${big} 1 ${(cx + r * Math.cos(a1)).toFixed(1)} ${(cy + r * Math.sin(a1)).toFixed(1)} Z" fill="#e8a33d" stroke="${INK}" stroke-width="1.5"/>`; };
+  let g = "";
+  rows.forEach(([d, n], i) => { const y = 10 + i * 40;
+    g += `<g data-v="${n}">` + T(98, y + 21, d, 'text-anchor="end"') + `<line x1="106" x2="106" y1="${y - 5}" y2="${y + 35}" stroke="${INK}" stroke-width="2"/>`;
+    for (let k = 0; k < Math.floor(n); k++) g += sym(114 + k * 32, y, 1);
+    if (n % 1) g += sym(114 + Math.floor(n) * 32, y, n % 1); g += `</g>`; });
+  const ky = 14 + rows.length * 40;
+  g += sym(10, ky, 1) + T(46, ky + 20, keyText);
+  return svg(W, ky + 40, g, "a picture graph");
+}
+const MSG = `<p class="method"><b>Method:</b> Read the scale first: what is each gridline, symbol or half symbol worth? Then do one step at a time.</p>`;
+gen("m-data-1", "data", 1, R => {
+  const form = R.pick(["partial", "noscale", "missing", "picture"]);
+  const thing = R.pick(["laps swum", "books borrowed", "cans collected", "tickets sold", "kites flown", "pancakes made"]);
+  const labels = R.pick([["Red", "Blue", "Green", "Gold", "Pink"], ["Mon", "Tue", "Wed", "Thu", "Fri"], ["Ari", "Bo", "Cy", "Di", "Ed"], ["Hawks", "Owls", "Kites", "Crows", "Wrens"]]);
+  if (form === "partial") {
+    /* only some gridlines have numbers, and a bar can stop half-way between two lines */
+    const [line, every, half] = R.pick([[10, 5, true], [4, 5, true], [5, 4, false], [2, 5, false]]), max = line * every * R.pick([3, 4]), unit = half ? line / 2 : line;
+    const vals = labels.map(() => unit * R.int(Math.ceil(line / unit), Math.floor(max / unit)));
+    const [i, j, c] = R.shuffle([0, 1, 2, 3, 4]).slice(0, 3);
+    if (half && ![i, j, c].some(q => vals[q] % line)) { const q = R.pick([i, j]); vals[q] = Math.min(max - line, vals[q] - (vals[q] % line)) + line / 2; }
+    const ans = vals[i] + vals[j] - vals[c];
+    if (ans <= 0 || vals[i] === vals[c] || vals[j] === vals[c]) return null;
+    const hb = [i, j, c].find(q => vals[q] % line);
+    const wr = [[ans / line, "counted the lines between the bars instead of reading the numbers"],
+      [vals[i] + vals[j], `added ${labels[i]} and ${labels[j]} but didn't take away ${labels[c]}`], [vals[i] - vals[c], `only compared ${labels[i]} with ${labels[c]}`],
+      [ans + every * line, "read a bar one labelled line too high"]];
+    if (hb !== undefined) wr.unshift([hb === c ? ans - line / 2 : ans + line / 2, `read the bar for ${labels[hb]} as reaching the next line, not half-way`]);
+    const o = opts(R, ans, wr, String, 5, unit);
+    if (!o) return null;
+    return { form, stem: `<p>The graph shows the number of ${thing}. Only some of the lines have numbers.</p>${scaleGraph(labels, vals, { max, line, every, ylabel: thing })}<p>How many more ${thing} for <b>${labels[i]}</b> and <b>${labels[j]}</b> together than for <b>${labels[c]}</b>?</p>`, ...o,
+      data: { form, vals, i, j, c, line, every },
+      explain: `${MSG}<p>The numbers go up by ${line * every} every ${every} lines, so each line is worth ${line * every} ÷ ${every} = <b>${line}</b>${half ? `, and half-way between two lines is ${line / 2}` : ""}.</p><p>${labels[i]}: ${vals[i]}. ${labels[j]}: ${vals[j]}. Together: ${vals[i] + vals[j]}. ${labels[c]}: ${vals[c]}. ${vals[i] + vals[j]} − ${vals[c]} = <b>${ans}</b>.</p>${whyNot(o)}` };
+  }
+  if (form === "noscale") {
+    /* no numbers on the scale at all: one bar is labelled, and the rest follows */
+    const u = R.pick([3, 4, 6, 8, 12, 15, 25]), hs = labels.map(() => R.int(1, 9)), t = R.int(0, 4);
+    let a = R.int(0, 4); if (a === t) a = (a + 1) % 5; if (hs[t] < 2) hs[t] = R.int(2, 6); if (hs[a] === hs[t]) hs[a] = hs[t] > 5 ? hs[t] - 2 : hs[t] + 2;
+    const vals = hs.map(h => h * u), ans = vals[a];
+    const o = opts(R, ans, [[hs[a], "counted the lines instead of working out what each line is worth"], [hs[a] * 5, "guessed each line was worth 5"], [hs[a] * 10, "guessed each line was worth 10"],
+      [vals[t], `gave ${labels[t]}'s number, the one already written`], [vals[t] + (hs[a] - hs[t]), "added the difference in lines, not in " + thing]], String, 5, u);
+    if (!o) return null;
+    return { form, stem: `<p>This graph of ${thing} has lost the numbers on its scale. The bar for <b>${labels[t]}</b> is labelled.</p>${scaleGraph(labels, vals, { max: u * 10, line: u, every: 0, tag: [t, String(vals[t])], ylabel: thing })}<p>How many ${thing} for <b>${labels[a]}</b>?</p>`, ...o,
+      data: { form, vals, t, a, u },
+      explain: `${MSG}<p>${labels[t]}'s bar reaches ${hs[t]} lines and stands for ${vals[t]}, so each line is worth ${vals[t]} ÷ ${hs[t]} = <b>${u}</b>.</p><p>${labels[a]}'s bar reaches ${hs[a]} lines: ${hs[a]} × ${u} = <b>${ans}</b>.</p>${whyNot(o)}` };
+  }
+  if (form === "missing") {
+    /* one bar has been rubbed out: the total gives it back */
+    const line = R.pick([5, 10]), every = 2, max = line * R.pick([10, 12]), vals = labels.map(() => line * R.int(1, max / line)), m = R.int(0, 4);
+    const others = vals.filter((_, q) => q !== m), sumO = others.reduce((x, y) => x + y, 0), total = sumO + vals[m], ans = vals[m];
+    const big = Math.max(...others);
+    const o = opts(R, ans, [[sumO, "added up the bars you can see, but didn't take them from the total"], [total, "gave the total"], [ans + big, "left one bar out when adding them up"],
+      [ans + line, "read one bar a line too low"], [ans - line, "read one bar a line too high"]], String, 5, line);
+    if (!o || ans <= 0) return null;
+    return { form, stem: `<p>Altogether <b>${total}</b> ${thing}. The graph shows them, but the bar for <b>${labels[m]}</b> has been rubbed out.</p>${scaleGraph(labels, vals, { max, line, every, gone: m, ylabel: thing })}<p>How many ${thing} for <b>${labels[m]}</b>?</p>`, ...o,
+      data: { form, vals, m, total, line },
+      explain: `${MSG}<p>Each line is worth ${line}. The bars you can see: ${labels.map((n, q) => q === m ? null : `${n} ${vals[q]}`).filter(Boolean).join(", ")}. Together: ${others.join(" + ")} = ${sumO}.</p><p>The total is ${total}, so ${labels[m]} = ${total} − ${sumO} = <b>${ans}</b>. (The same method as a totals table: total − the numbers you know = the missing number.)</p>${whyNot(o)}` };
+  }
+  /* a picture graph whose key is 4, 6 or 8, with half and quarter symbols */
+  const k = R.pick([4, 6, 8]), steps = k === 6 ? [0, 0.5] : [0, 0.25, 0.5, 0.75], names = R.pick([["Mon", "Tue", "Wed", "Thu"], ["Apples", "Pears", "Plums", "Figs"], ["Lions", "Bears", "Seals", "Owls"]]);
+  const rows = names.map(nm => [nm, R.int(1, 7) + R.pick(steps)]);
+  const [i, j, c] = R.shuffle([0, 1, 2, 3]).slice(0, 3), A = rows[i][1], Bv = rows[j][1], Cv = rows[c][1];
+  if (![A, Bv, Cv].some(x => x % 1)) rows[i][1] = A + steps[steps.length - 1];
+  const a = rows[i][1], b = rows[j][1], cc = rows[c][1], ans = (a + b - cc) * k;
+  if (ans <= 0 || cc === a || cc === b) return null;
+  const whole = x => Math.ceil(x), halfQ = x => x % 1 === 0.25 ? Math.floor(x) + 0.5 : x;
+  const wr = [[a + b - cc, "counted the symbols instead of using the key"], [(whole(a) + whole(b) - whole(cc)) * k, "counted a part symbol as a whole one"], [(a + b) * k, `added ${names[i]} and ${names[j]} but didn't take away ${names[c]}`]];
+  if (k !== 6) wr.splice(2, 0, [(halfQ(a) + halfQ(b) - halfQ(cc)) * k, "read a quarter symbol as a half"]);
+  const o = opts(R, ans, wr, String, 5, k / (k === 6 ? 2 : 4));
+  if (!o) return null;
+  const sell = names[0] === "Mon" ? ["cakes sold each day", "cakes"] : names[0] === "Apples" ? ["fruit sold at a stall", "fruit"] : ["animals seen at the zoo", "animals"];
+  return { form, stem: `<p>The picture graph shows ${sell[0]}.</p>${partGraph(rows, k, `= ${k} ${sell[1]}`)}<p>How many more for <b>${names[i]}</b> and <b>${names[j]}</b> together than for <b>${names[c]}</b>?</p>`, ...o,
+    data: { form, k, rows: rows.map(r => r[1]), i, j, c },
+    explain: `${MSG}<p>One symbol = ${k}${k === 6 ? `, half a symbol = 3` : `, half = ${k / 2}, a quarter = ${k / 4}`}. ${names[i]}: ${a} × ${k} = ${a * k}. ${names[j]}: ${b} × ${k} = ${b * k}. Together: ${(a + b) * k}. ${names[c]}: ${cc} × ${k} = ${cc * k}. ${(a + b) * k} − ${cc * k} = <b>${ans}</b>.</p>${whyNot(o)}` };
 });
 const CTX = [["books read", ["Mia", "Tom", "Lily"], ["Term 1", "Term 2", "Term 3"], 2, 14],
   ["dollars raised at a stall", ["Cakes", "Drinks", "Toys"], ["Fri", "Sat", "Sun"], 5, 40],
