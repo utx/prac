@@ -373,15 +373,22 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
   if (noChest.length) bad(`stages without two treasure chests: ${noChest.join(", ")}`);
   /* a chest: the game pauses, a right answer opens it and gives loot, the level carries on */
   { await p.evaluate(() => __rr.PF.hook.exitScope());
-    const k0 = await p.evaluate(() => __rr.PF.hook.kit());
-    await p.evaluate(() => __rr.PF.hook.toChest()); await p.waitForTimeout(250);
+    const kitR = () => p.evaluate(() => Object.assign(__rr.PF.hook.kit(), { rockets: __rr.PF.hook.gear().rockets }));
+    const k0 = await kitR();
+    await p.evaluate(() => { window.__chestIdx = 0; __rr.PF.hook.toChest(); }); await p.waitForTimeout(250);
     if (!(await p.isVisible("#chest")) || !(await p.evaluate(() => __rr.PF.hook.paused()))) bad("touching a chest should pause the level and ask a question");
     if (shots) await p.screenshot({ path: path.join(shots, "rr-chest.png") });
     await p.evaluate(() => __rr.chestAnswer(__rr.chest().answer)); await p.waitForTimeout(100);
-    if (!(await p.isVisible("#chest .loot"))) bad("a right answer should reveal the loot");
+    /* a right answer spins the loot wheel (David: "a chance of earning a bazooka"); Enter doesn't skip it */
+    if (!(await p.isVisible("#chwheel")) || (await p.isVisible("#chest .loot"))) bad("a right answer should show the loot wheel, not the loot straight away");
+    await p.keyboard.press("Enter"); await p.waitForTimeout(150); if (!(await p.isVisible("#chest"))) bad("Enter should spin the wheel, not close the chest before the loot");
+    for (let k = 0; k < 40 && !(await p.isVisible("#chest .loot")); k++) await p.waitForTimeout(100);
+    if (!(await p.isVisible("#chest .loot"))) bad("the wheel should stop and reveal the loot");
+    if (!/Bazooka/.test(await p.textContent("#chest .loot"))) bad("a spin that stops on the bazooka should give the bazooka");
     if (shots) await p.screenshot({ path: path.join(shots, "rr-loot.png") });
     await p.keyboard.press("Enter"); await p.waitForTimeout(150);
-    const k1 = await p.evaluate(() => __rr.PF.hook.kit());
+    const k1 = await kitR(); if (k1.rockets !== k0.rockets + 2) bad(`the chest's bazooka should add 2 rockets for the nests (${k0.rockets} → ${k1.rockets})`);
+    await p.evaluate(() => { window.__chestIdx = null; });
     if (await p.isVisible("#chest")) bad("Enter should close the chest"); if (await p.evaluate(() => __rr.PF.hook.paused())) bad("the level should carry on after the chest");
     if (JSON.stringify(k0) === JSON.stringify(k1)) bad("the loot should change the kit");
     if ((await p.evaluate(() => __rr.PF.hook.chests()))[0] !== "open") bad("the chest should stay open");

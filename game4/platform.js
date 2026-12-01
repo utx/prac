@@ -660,7 +660,8 @@ const PF = (() => {
   const LOOT = {
     med: { name: "Med kit", icon: "❤", what: "+1 heart" }, shield: { name: "Shield", icon: "◆", what: "blocks the next hit" },
     ammo: { name: "Sniper ammo box", icon: "◎", what: "+3 sniper rounds" }, boots: { name: "Double-jump boots", icon: "⤒", what: "press jump again in mid-air (for the rest of this level)" },
-    steady: { name: "Steady scope", icon: "〰", what: "half the scope sway (for the rest of this level)" }, blaster: { name: "Blaster pack", icon: "✦", what: "+6 blaster shots" } };
+    steady: { name: "Steady scope", icon: "〰", what: "half the scope sway (for the rest of this level)" }, blaster: { name: "Blaster pack", icon: "✦", what: "+6 blaster shots" },
+    bazooka: { name: "Bazooka", icon: "🚀", what: "2 rockets for the sniper nests: aim at a plane, chopper or tank and one rocket blows it up" } };
   function pickLoot() {
     const k = S.kit, list = [];
     if (!k.boots) list.push("boots"); if (!S.shield) list.push("shield"); if (S.hearts < 4) list.push("med"); if (!k.steady) list.push("steady");
@@ -668,11 +669,11 @@ const PF = (() => {
     return list[Math.floor(Math.random() * Math.min(3, list.length))];
   }
   function giveLoot(key) {
-    const L = LOOT[key], before = { med: S.hearts, ammo: S.rounds, blaster: S.ammo }[key];
+    const L = LOOT[key], before = { med: S.hearts, ammo: S.rounds, blaster: S.ammo, bazooka: S.rockets }[key];
     if (key === "med") S.hearts = Math.min(8, S.hearts + 1); if (key === "shield") S.shield = 1; if (key === "ammo") S.rounds += 3; if (key === "blaster") S.ammo += 6;
-    if (key === "boots") { S.kit.boots = true; S.P.boots = true; } if (key === "steady") S.kit.steady = true;
+    if (key === "boots") { S.kit.boots = true; S.P.boots = true; } if (key === "steady") S.kit.steady = true; if (key === "bazooka") S.rockets += 2;
     msg(`${L.icon} ${L.name}: ${L.what}`, 140, "#ffd43b"); beep(784, .1, "triangle"); beep(1175, .15, "triangle"); burst(S.P.x + 5, S.P.y, "#ffd43b", 16);
-    return { before, after: { med: S.hearts, ammo: S.rounds, blaster: S.ammo }[key] };
+    return { before, after: { med: S.hearts, ammo: S.rounds, blaster: S.ammo, bazooka: S.rockets }[key] };
   }
   /* every second beaten bot drops a bullet (the drop is decided by the bot, so it is the same each play) */
   function dropAmmo(e) { if (e.i % 2) return; const x = e.x + 3; S.ents.push({ t: "ammo", x, y: groundBelow(x) - 12, alive: true, i: S.ents.length, ph: 0 }); S.totalAmmo++; msg("It dropped a bullet!", 50, "#ffd43b"); }

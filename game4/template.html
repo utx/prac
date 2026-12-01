@@ -193,7 +193,8 @@ canvas#cv { display: block; width: 100%; height: auto; image-rendering: pixelate
 .ovcard.tight .rules div, .ovcard.tight .mission { font-size: 12.5px; padding: 6px 9px; }
 .wheelwrap { position: relative; width: min(62vh, 330px, 100%); margin: 6px auto 0; }
 .wheelwrap svg { width: 100%; height: auto; display: block; filter: drop-shadow(0 8px 16px rgba(0,0,0,.5)); }
-#wheel { transform-box: view-box; transform-origin: 0px 0px; transition: transform 2.4s cubic-bezier(.12,.7,.15,1); }
+#wheel, #chwheel { transform-box: view-box; transform-origin: 0px 0px; transition: transform 2.4s cubic-bezier(.12,.7,.15,1); }
+.chestwheel { text-align: center; margin-top: 8px; } .chestwheel .wheelwrap { width: min(250px, 80vw); }
 .wpin { position: absolute; left: 50%; top: -10px; transform: translateX(-50%); font-size: 34px; color: #fff3bf; text-shadow: 0 3px 0 #1b1440, 0 0 10px #ffb800; z-index: 2; line-height: 1; }
 .prize { display: flex; gap: 12px; align-items: center; justify-content: center; margin: 10px auto 0; max-width: 560px; padding: 10px 14px; border-radius: 14px; background: var(--legendary); box-shadow: 0 0 0 3px #ffe8b0, 0 0 30px rgba(255,170,40,.6); animation: pop .35s ease-out; text-align: left; }
 .prize.r-epic { background: var(--epic); } .prize.r-rare { background: var(--rare); } .prize .pi { font-size: 34px; } .prize .pi img { width: 48px; height: 48px; } .prize b { font: italic 900 18px "Arial Black", Impact, sans-serif; text-transform: uppercase; display: block; }
@@ -487,7 +488,7 @@ function showKit() {
   const icon = a => /\//.test(a) ? IMG(a) : a;
   const tips = B.L.boss ? `<p class="tip">${IMG(ART.crown)}<span><b>How to beat ${esc(B.L.name)}:</b> jump the shockwave after each stomp, dodge the fireballs, and when it curls up and rolls, get up on a ledge. When it slams into the wall it is dazed: <b>stomp on its head</b> (big damage) or <b>blast the glowing core</b>. Each time its health drops a third, a power crate falls: answer its question for loot.</span></p>`
     : `<p class="tip">${IMG(A4("emo-onfire"))}<span><b>Every sniper nest is a round.</b> First spin the prize wheel (a bazooka, more rounds, a shield …). Then <b>knock out every enemy to win the round</b> and open the gate; more of them come during the round, running in, by parachute, down ziplines. <b>Lose all your hearts and the round is lost.</b> Headshots, shooting first and combos score more.</span></p>
-    <p class="tip">${IMG(ART.chest)}<span><b>Treasure chests</b> wait in every stage. Answer a bonus question from another skill to open one: a med kit, shield, boots, steady scope or more ammo. <b>Gold bullets</b> lie over gaps, on pillars and beside bots: each is one more sniper round.</span></p>`;
+    <p class="tip">${IMG(ART.chest)}<span><b>Treasure chests</b> wait in every stage. Answer a bonus question from another skill right and you spin the loot wheel: a med kit, shield, boots, steady scope, more ammo, or (with luck) a <b>bazooka</b> for the sniper nests. <b>Gold bullets</b> lie over gaps, on pillars and beside bots: each is one more sniper round.</span></p>`;
   $("#scr-kit").innerHTML = `<div class="panel"><div class="kithead"><div class="score-ring" style="--p:${Math.round(100 * B.right / n)}"><b>${B.right}/${n}</b></div><div><h2 class="px">Your kit: ${B.right} of ${n} right</h2>
     <p style="margin:2px 0 0">Each right answer in the briefing bought you something for ${B.L.boss ? "the boss fight" : `stage ${B.stage + 1}`}. Here is what you have and how it helps:</p></div></div>
     <div class="kitlist">${rows.map(([ic, name, v, on, how, need, rar]) => `<div class="kitrow r-${rar} ${on ? "" : "off"}"><div class="ki">${icon(ic)}</div><div><div class="kn">${name}<span class="kv">${v}</span></div><div class="kd">${how}</div>${on && !/with all/.test(need) ? "" : `<small>${on ? need : "Locked: you get this " + need}</small>`}</div></div>`).join("")}</div>
@@ -521,15 +522,33 @@ function chestAnswer(i) {
   const q = CH.q, ok = i === q.answer;
   document.querySelectorAll("#chest .opt").forEach((b, k) => { b.disabled = true; if (k === q.answer) b.classList.add("right"); else if (k === i) b.classList.add("wrong"); });
   let loot = "";
-  if (ok) { const r = CH.api.open(CH.info.pick); const change = r.before !== undefined ? ` (${r.key === "med" ? "hearts" : r.key === "ammo" ? "sniper rounds" : "blaster shots"} ${r.before} → ${r.after})` : "";
-    loot = `<div class="loot"><div class="li">${LOOTART[r.key] ? IMG(LOOTART[r.key]) : r.icon}</div><div class="ln">${esc(r.name)}!</div><div>${esc(r.what)}${change}</div></div>`; }
+  /* a treasure chest: a right answer spins the loot wheel (David, Nov 2026: "a chance of earning a bazooka for sniping");
+     a boss's power crate gives its loot straight away (no nests after the boss) */
+  if (ok && !CH.info.boss) { CH.wheel = { idx: window.__chestIdx != null ? window.__chestIdx : Math.floor(Math.random() * CHEST_WHEEL.length), state: "ready" };
+    loot = `<div class="chestwheel"><div class="wheelwrap"><div class="wpin">▼</div>${wheelSvg(CHEST_WHEEL.map(k => ({ k, rar: CW_RAR[k], name: k })), "chwheel")}</div><button class="btn" id="ch-spin">Spin for your loot! (Space)</button></div>`; }
+  else if (ok) loot = lootHtml(CH.api.open(CH.info.pick));
   else CH.api.lock();
   $("#ch-after").classList.remove("hidden");
-  $("#ch-after").innerHTML = `<p class="verdict ${ok ? "ok" : "no"}">${ok ? "✔ Right! The chest opens…" : `✘ The lock holds: the answer is ${"ABCDE"[q.answer]}.`}</p><button class="btn" id="ch-back">Back to the level ▶</button>`;
+  $("#ch-after").innerHTML = `<p class="verdict ${ok ? "ok" : "no"}">${ok ? (CH.wheel ? "✔ Right! Spin the wheel to see what's inside…" : "✔ Right! The crate opens…") : `✘ The lock holds: the answer is ${"ABCDE"[q.answer]}.`}</p><button class="btn ${CH.wheel ? "hidden" : ""}" id="ch-back">Back to the level ▶</button>`;
   $("#ch-loot").innerHTML = loot;
+  if (CH.wheel) $("#ch-spin").onclick = chestSpin;
   const ex = $("#ch-explain"); ex.classList.remove("hidden"); ex.innerHTML = q.explain;
   $("#ch-back").onclick = closeChest;
   S.log.push([q.track, q.rung, ok ? 1 : 0]); save();
+}
+const CHEST_WHEEL = ["bazooka", "med", "shield", "ammo", "bazooka", "boots", "steady", "blaster"];
+const CW_RAR = { bazooka: "legendary", boots: "epic", steady: "epic", med: "rare", shield: "rare", ammo: "rare", blaster: "rare" };
+function lootHtml(r) { const what = { med: "hearts", ammo: "sniper rounds", blaster: "blaster shots", bazooka: "rockets" }[r.key], change = r.before !== undefined ? ` (${what} ${r.before} → ${r.after})` : "";
+  return `<div class="loot"><div class="li">${LOOTART[r.key] ? IMG(LOOTART[r.key]) : r.icon}</div><div class="ln">${esc(r.name)}!</div><div>${esc(r.what)}${change}</div></div>`; }
+/* the wheel turns for 2.4 seconds (its CSS turn), then the loot is revealed; checked on animation frames, like everything else */
+function chestSpin() {
+  const W = CH && CH.wheel; if (!W || W.state !== "ready") return; W.state = "spinning";
+  const wh = $("#chwheel"), turn = 360 * 5 - (W.idx + 0.5) * 360 / CHEST_WHEEL.length; requestAnimationFrame(() => requestAnimationFrame(() => { wh.style.transform = `rotate(${turn}deg)`; }));
+  $("#ch-spin").remove(); const t0 = performance.now();
+  const step = now => { if (!CH || CH.wheel !== W) return; if (now - t0 < 2600) { requestAnimationFrame(step); return; }
+    W.state = "done"; const r = CH.api.open(CHEST_WHEEL[W.idx]); $("#ch-loot").insertAdjacentHTML("beforeend", lootHtml(r));
+    const back = $("#ch-back"); $("#ch-loot").appendChild(back); back.classList.remove("hidden"); back.style.marginTop = "10px"; const lt = $("#ch-loot .loot"); if (lt && lt.scrollIntoView) lt.scrollIntoView({ block: "nearest" }); };
+  requestAnimationFrame(step);
 }
 function closeChest() { if (!CH) return; const api = CH.api; CH = null; const m = $("#chest"); if (m) m.remove(); api.resume(); $("#cv").focus(); }
 addEventListener("keydown", e => {
@@ -537,6 +556,7 @@ addEventListener("keydown", e => {
   e.stopPropagation();
   const k = e.key.toUpperCase(), i = "ABCDE".indexOf(k) >= 0 ? "ABCDE".indexOf(k) : "12345".indexOf(k);
   if (!CH.done && k.length === 1 && i >= 0 && i < CH.q.options.length) { e.preventDefault(); chestAnswer(i); }
+  else if (CH.done && CH.wheel && CH.wheel.state !== "done") { if (e.key === " " || e.key === "Enter") { e.preventDefault(); chestSpin(); } }
   else if (CH.done && (e.key === "Enter" || e.key === "ArrowRight")) { e.preventDefault(); closeChest(); }
 }, true);
 
@@ -601,15 +621,15 @@ function done(res) {
 }
 
 /* ================= the gear card and ridge report over the scope (the game pauses until SPACE or a tap) ================= */
-const WSHORT = { bazooka: ["🚀", "BAZOOKA"], ammo3: [ART.rounds, "+3 AMMO"], thermal: ["🔥", "THERMAL"], med: [ART.hearts, "MED KIT"], boom: [A3("grenade"), "BOOM ×3"], ammo6: [ART.rounds, "+6 AMMO"], shield: [ART.shield, "SHIELD"], x2: ["×2", "×2 POINTS"] };
+const WSHORT = { ammo: [ART.rounds, "+3 AMMO"], boots: ["⤒", "BOOTS"], steady: [ART.steady, "STEADY"], blaster: [ART.blaster, "BLASTER"], bazooka: ["🚀", "BAZOOKA"], ammo3: [ART.rounds, "+3 AMMO"], thermal: ["🔥", "THERMAL"], med: [ART.hearts, "MED KIT"], boom: [A3("grenade"), "BOOM ×3"], ammo6: [ART.rounds, "+6 AMMO"], shield: [ART.shield, "SHIELD"], x2: ["×2", "×2 POINTS"] };
 const RARC = { legendary: ["#ffb800", "#e8590c"], epic: ["#b04ad6", "#7b2cbf"], rare: ["#3b8cf0", "#1c5fc4"] };
-function wheelSvg(items) {
+function wheelSvg(items, id = "wheel") {
   const n = items.length, a = 2 * Math.PI / n, R = 100;
   const seg = items.map((p, i) => { const a0 = i * a - Math.PI / 2, a1 = a0 + a, [c1, c2] = RARC[p.rar], [ic, lab] = WSHORT[p.k] || ["?", p.name], deg = (i + 0.5) * 360 / n;
     const icon = /\//.test(ic) ? `<image href="${ic}" x="-13" y="-90" width="26" height="26"/>` : `<text x="0" y="-70" font-size="${ic.length > 2 ? 20 : 24}" text-anchor="middle" fill="#fff" font-weight="900">${ic}</text>`;
     return `<path d="M0 0 L${(R * Math.cos(a0)).toFixed(2)} ${(R * Math.sin(a0)).toFixed(2)} A${R} ${R} 0 0 1 ${(R * Math.cos(a1)).toFixed(2)} ${(R * Math.sin(a1)).toFixed(2)} Z" fill="${i % 2 ? c2 : c1}" stroke="#1b1440" stroke-width="2.5"/>
       <g transform="rotate(${deg})">${icon}<text x="0" y="-54" font-size="8.5" text-anchor="middle" fill="#fff" font-family="Arial Black, Impact, sans-serif" font-style="italic" stroke="#1b1440" stroke-width="2.4" paint-order="stroke">${lab}</text></g>`; }).join("");
-  return `<svg viewBox="-112 -112 224 224" aria-label="the prize wheel"><circle r="108" fill="#1b1440"/><circle r="105" fill="#ffd43b"/><g id="wheel">${seg}</g><circle r="16" fill="#1b1440"/><circle r="12" fill="#ffd43b"/><text y="4" font-size="10" text-anchor="middle" font-weight="900" fill="#1b1440">SPIN</text></svg>`;
+  return `<svg viewBox="-112 -112 224 224" aria-label="the prize wheel"><circle r="108" fill="#1b1440"/><circle r="105" fill="#ffd43b"/><g id="${id}">${seg}</g><circle r="16" fill="#1b1440"/><circle r="12" fill="#ffd43b"/><text y="4" font-size="10" text-anchor="middle" font-weight="900" fill="#1b1440">SPIN</text></svg>`;
 }
 const prizeIcon = k => { const ic = (WSHORT[k] || ["★"])[0]; return /\//.test(ic) ? IMG(ic) : ic; };
 let OVT = 0;
