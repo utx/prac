@@ -558,11 +558,15 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
       for (let t = 0; t < 60; t++) { await pv.waitForTimeout(100); const v = (await pv.evaluate(() => __rr.PF.hook.vehicles())).veh; if (v && v.x > 60 && v.x < 420 && v.state !== "in") break; }
       if (shots) await pv.screenshot({ path: path.join(shots, `rr-${k}${rockets ? "-rocket" : ""}.png`) });
       const sc0 = (await pv.evaluate(() => __rr.PF.hook.vehicles())).stat.score, rd0 = await pv.evaluate(() => __rr.PF.hook.state().rounds); let boomSeen = false;
-      if (rockets) {                       /* the bazooka is on B (David, Nov 2026): B off the vehicle wastes nothing; J on it fires a sniper round, not a rocket */
-        await pv.evaluate(() => { const v = __rr.PF.hook.vehicles().veh; __rr.PF.hook.aimPoint(v.x, v.y + 60); }); await pv.keyboard.press("b"); await pv.waitForTimeout(150);
+      if (rockets) {                       /* J off the vehicle fires a sniper round and keeps the rocket; B off it wastes nothing */
+        const rd = await pv.evaluate(() => { const v = __rr.PF.hook.vehicles().veh; __rr.PF.hook.aimPoint(v.x, v.y + 60); return __rr.PF.hook.state().rounds; }); await pv.keyboard.press("b"); await pv.waitForTimeout(150);
         if ((await pv.evaluate(() => __rr.PF.hook.gear().rockets)) !== rockets) bad("B with the crosshair off the vehicle should not waste a rocket");
+        await pv.evaluate(() => __rr.PF.hook.fire()); await pv.waitForTimeout(150); const g0 = await pv.evaluate(() => __rr.PF.hook.gear());
+        if (g0.rockets !== rockets || g0.rounds !== rd - 1) bad(`J off a vehicle should fire a sniper round, not a rocket (${JSON.stringify(g0)})`);
       }
-      for (let h = 0; h < hits; h++) { await pv.evaluate(([k, rk]) => { const v = __rr.PF.hook.vehicles().veh; if (v) { __rr.PF.hook.aimPoint(v.x, k === "tank" ? v.y - 23 : v.y); if (!rk) __rr.PF.hook.fire(); } }, [k, rockets]); if (rockets) await pv.keyboard.press("b"); await pv.waitForTimeout(h === hits - 1 ? (rockets ? 260 : 150) : 700); }
+      const rd0b = await pv.evaluate(() => __rr.PF.hook.state().rounds);
+      /* J (the fire key) on the vehicle with a rocket fires the bazooka (David, Nov 2026) */
+      for (let h = 0; h < hits; h++) { await pv.evaluate(k => { const v = __rr.PF.hook.vehicles().veh; if (v) { __rr.PF.hook.aimPoint(v.x, k === "tank" ? v.y - 23 : v.y); __rr.PF.hook.fire(); } }, k); await pv.waitForTimeout(h === hits - 1 ? (rockets ? 260 : 150) : 700); }
       boomSeen = (await pv.evaluate(() => __rr.PF.hook.fx())).includes("boom");
       if (rockets) { const fx = await pv.evaluate(() => __rr.PF.hook.fx()); if (!fx.includes("crash") || !fx.includes("kaboom")) bad(`a rocket kill should set off the big crash (${fx.join(",")})`);
         await pv.waitForTimeout(1600); if (shots) await pv.screenshot({ path: path.join(shots, "rr-rocket-crash.png") }); const fx2 = await pv.evaluate(() => __rr.PF.hook.fx()); if (!fx2.includes("mush")) bad(`the wreck should smash into the ground with a mushroom cloud (${fx2.join(",")})`); }
@@ -572,7 +576,7 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
       if (v && !v.dead) bad(`${k}: ${rockets ? "one rocket" : `${hits} ${k === "tank" ? "hatch hits" : "hits"}`} should bring it down (${JSON.stringify(v)})`);
       if (!boomSeen) bad(`${k}: the last hit should blow it up (an explosion)`);
       if (!(vs.stat.score - sc0 >= 1500)) bad(`${k}: blowing it up should score mega points (got ${vs.stat.score - sc0})`);
-      if (rockets) { const g = await pv.evaluate(() => __rr.PF.hook.gear()); if (g.rockets !== rockets - 1 || g.rounds !== rd0) bad(`the bazooka should use a rocket, not a sniper round (${JSON.stringify(g)}, rounds before ${rd0})`); }
+      if (rockets) { const g = await pv.evaluate(() => __rr.PF.hook.gear()); if (g.rockets !== rockets - 1 || g.rounds !== rd0b) bad(`J on a vehicle with a rocket should fire the bazooka, not a sniper round (${JSON.stringify(g)}, rounds before ${rd0b})`); }
     }
     if (!((await pv.evaluate(() => __rr.PF.hook.vehicles())).stat.veh >= 4)) bad("vehicles and sky shots should be counted for the report");
     await pv.evaluate(() => localStorage.clear()); await pv.close(); }
