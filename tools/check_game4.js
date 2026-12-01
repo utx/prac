@@ -550,8 +550,14 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
       for (let t = 0; t < 60; t++) { await pv.waitForTimeout(100); const v = (await pv.evaluate(() => __rr.PF.hook.vehicles())).veh; if (v && v.x > 60 && v.x < 420 && v.state !== "in") break; }
       if (shots) await pv.screenshot({ path: path.join(shots, `rr-${k}${rockets ? "-rocket" : ""}.png`) });
       const sc0 = (await pv.evaluate(() => __rr.PF.hook.vehicles())).stat.score, rd0 = await pv.evaluate(() => __rr.PF.hook.state().rounds); let boomSeen = false;
-      for (let h = 0; h < hits; h++) { await pv.evaluate(k => { const v = __rr.PF.hook.vehicles().veh; if (v) { __rr.PF.hook.aimPoint(v.x, k === "tank" ? v.y - 23 : v.y); __rr.PF.hook.fire(); } }, k); await pv.waitForTimeout(h === hits - 1 ? (rockets ? 260 : 150) : 700); }
+      if (rockets) {                       /* the bazooka is on B (David, Nov 2026): B off the vehicle wastes nothing; J on it fires a sniper round, not a rocket */
+        await pv.evaluate(() => { const v = __rr.PF.hook.vehicles().veh; __rr.PF.hook.aimPoint(v.x, v.y + 60); }); await pv.keyboard.press("b"); await pv.waitForTimeout(150);
+        if ((await pv.evaluate(() => __rr.PF.hook.gear().rockets)) !== rockets) bad("B with the crosshair off the vehicle should not waste a rocket");
+      }
+      for (let h = 0; h < hits; h++) { await pv.evaluate(([k, rk]) => { const v = __rr.PF.hook.vehicles().veh; if (v) { __rr.PF.hook.aimPoint(v.x, k === "tank" ? v.y - 23 : v.y); if (!rk) __rr.PF.hook.fire(); } }, [k, rockets]); if (rockets) await pv.keyboard.press("b"); await pv.waitForTimeout(h === hits - 1 ? (rockets ? 260 : 150) : 700); }
       boomSeen = (await pv.evaluate(() => __rr.PF.hook.fx())).includes("boom");
+      if (rockets) { const fx = await pv.evaluate(() => __rr.PF.hook.fx()); if (!fx.includes("crash") || !fx.includes("kaboom")) bad(`a rocket kill should set off the big crash (${fx.join(",")})`);
+        await pv.waitForTimeout(1600); if (shots) await pv.screenshot({ path: path.join(shots, "rr-rocket-crash.png") }); const fx2 = await pv.evaluate(() => __rr.PF.hook.fx()); if (!fx2.includes("mush")) bad(`the wreck should smash into the ground with a mushroom cloud (${fx2.join(",")})`); }
       if (shots && k === "heli") await pv.screenshot({ path: path.join(shots, rockets ? "rr-rocket-boom.png" : "rr-boom.png") });
       await pv.waitForTimeout(550);
       const vs = await pv.evaluate(() => __rr.PF.hook.vehicles()), v = vs.veh;
