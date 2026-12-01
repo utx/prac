@@ -98,7 +98,7 @@
 
   /* ---------- the prize wheel (David: "a spin the wheel option … a bazooka … extra bullets …") ---------- */
   const WHEEL = [
-    { k: "bazooka", name: "Bazooka", what: "2 rockets. Aim at a plane, chopper or tank and fire: one rocket blows it up.", rar: "legendary" },
+    { k: "bazooka", name: "Bazooka", what: "2 rockets. Put the crosshair on a plane, chopper or tank and press B: one rocket blows it up.", rar: "legendary" },
     { k: "ammo3", name: "+3 sniper rounds", what: "Three more shots for this ridge and the rest of the stage.", rar: "rare" },
     { k: "thermal", name: "Thermal scope", what: "Enemies glow hot, even in the dark, the fog, the leaves, or hiding behind cover. Decoys show cold.", rar: "epic" },
     { k: "med", name: "Med kit", what: "+1 heart.", rar: "rare" },
@@ -189,11 +189,20 @@
   const vehBox = v => v.k === "plane" ? [v.x - 25, v.y - 14, v.x + 25, v.y + 8] : v.k === "heli" ? [v.x - 22, v.y - 14, v.x + 22, v.y + 11] : [v.x - 23, v.y - 27, v.x + 23, v.y];
   function vehAt(ss, x, y) { for (const v of [ss.trans, ss.veh]) if (v && !v.dead) { const b = vehBox(v); if (x > b[0] && x < b[2] && y > b[1] && y < b[3]) return v; } return null; }
 
+  /* the bazooka: B (or the rocket button) fires a rocket at the vehicle under the crosshair; it is never wasted on empty sky */
+  function scopeRocket() {
+    const sc = S.scope, ss = sc.nest.sentries; if (sc.cd > 0 || ss.gate) return;
+    if (S.rockets <= 0) { msg("No rockets: the bazooka comes from the prize wheel and treasure chests", 70, "#ffb3b3"); beep(90, .1); return; }
+    const [ax, ay] = sway(), v = vehAt(ss, ax, ay);
+    if (v) return fireRocket(ss, v, ax, ay);
+    const any = [ss.trans, ss.veh].find(q => q && !q.dead);
+    msg(any ? "Put the crosshair ON the vehicle, then press B" : "No vehicle to rocket yet: wait for a chopper, tank or plane", 70, "#ffa94d"); beep(220, .06, "triangle", .03);
+  }
   /* ---------- firing ---------- */
   function scopeFire() {
     const sc = S.scope, ss = sc.nest.sentries, st = ss.stat; if (sc.cd > 0 || ss.gate) return;
     const [ax, ay] = sway();
-    if (S.rockets > 0) { const v = vehAt(ss, ax, ay); if (v) return fireRocket(ss, v, ax, ay); }
+    if (S.rockets > 0 && vehAt(ss, ax, ay) && !sc.tipB) { sc.tipB = true; msg("Press B to fire the BAZOOKA!", 70, "#ffa94d"); }
     if (S.rounds <= 0) { msg("Out of sniper rounds", 60, "#ffb3b3"); say("Out of rounds! Hang on, a supply drop is coming.", 2); beep(90, .1); return; }
     S.rounds--; sc.cd = 32; sc.flash = 6; sc.kick = 10; st.shots++;
     beep(150, .1); beep(90, .08, "sawtooth"); setTimeout(() => beep(2600, .03, "triangle", .02), 380);
@@ -310,7 +319,7 @@
     if (k === "heli") { v.y = 96 + Math.random() * 24; v.hx = 120 + Math.random() * 240; v.state = "in"; }
     if (k === "tank") { v.y = FAR - 2; v.hx = 100 + Math.random() * 280; v.state = "in"; v.shots = 0; }
     ss.veh = v; msg({ heli: "CHOPPER INCOMING! Shoot it before it fires", tank: "A TANK! Hit the hatch on top for double damage" }[k], 110, "#ffd43b"); beep(180, .2, "sawtooth", .04);
-    say(k === "heli" ? `Chopper! ${S.rockets ? "Bazooka time!" : "3 hits and it blows up."}` : `Tank! ${S.rockets ? "Rocket it!" : "Hit the yellow hatch for double."}`, 2);
+    say(k === "heli" ? `Chopper! ${S.rockets ? "Bazooka time! Aim and press B!" : "3 hits and it blows up."}` : `Tank! ${S.rockets ? "Rocket it: aim and press B!" : "Hit the yellow hatch for double."}`, 2);
   }
   function launchTransport(ss, group) {
     const w = S.G.world, dir = Math.random() < .5 ? 1 : -1, xs = group.map((g, i) => 130 + (i + 0.5) * (220 / group.length) + Math.random() * 30);
@@ -356,6 +365,50 @@
     S.stop = 10; S.shake = 22;
     beep(60, .7, "sawtooth", .09); beep(90, .5, "square", .06); setTimeout(() => beep(45, .6, "sawtooth", .06), 120);
   }
+  /* a rocket kill is a HUGE, over-the-top crash (David, Nov 2026: "an awesome explosion, crash animation – like v exaggerated"):
+     a white-out, a slow-motion freeze, the vehicle breaking into big spinning pieces trailing fire and smoke (a rotor blade, a wing,
+     a turret blasted sky-high), chain explosions, each piece smashing into the ground with another blast, a mushroom cloud, a ground
+     shockwave and a giant KA-BOOOM! All our own drawing. */
+  const CRASH_GROUND = 214;
+  function crash(v) {
+    const d = v.dir || 1, P = (shape, vx, vy, vr, ox = 0, oy = 0) => ({ shape, x: v.x + ox, y: v.y + oy, vx, vy, r: 0, vr, land: false, trail: [] });
+    const pieces = v.k === "heli" ? [P("hbody", -d * 1.2, -2.5, 0.22), P("rotor", d * 3.5, -7, 0.9, 0, -14), P("tail", -d * 3, -4.5, -0.4, -d * 22, 0), P("skid", d * 1.5, -3, 0.5, 0, 8)]
+      : v.k === "plane" ? [P("fuse", d * 1.6, -1.5, 0.12), P("wing", -d * 2.2, -6, 0.6, 0, -2), P("fin", -d * 3.4, -5, -0.5, -d * 22, -10), P("prop", d * 4, -6.5, 1.1, d * 24, 0)]
+      : [P("turret", d * 0.8, -11, 0.35, 0, -22), P("hull", 0, -3.5, 0.05, 0, -8), P("track", -d * 3, -5, -0.6, -12, -2), P("track", d * 3, -5.5, 0.6, 12, -2)];
+    S.hfx.push({ k: "crash", vk: v.k, d, pieces, t: 0, x: v.x, y: v.y, chain: [6, 13, 21, 30].map(t => [t, (Math.random() - .5) * 46, (Math.random() - .5) * 26]) });
+    S.hfx.push({ k: "kaboom", t: -6, x: VW / 2, y: 150, word: pickOne(["KA-BOOOOM!", "KABLAMMO!", "KER-SPLODE!", "BOOOOOM!!"]) });
+    S.stop = 22; S.shake = 34;
+    beep(40, 1.2, "sawtooth", .1); beep(70, .9, "square", .07); setTimeout(() => beep(55, .9, "sawtooth", .09), 180); setTimeout(() => beep(35, 1.1, "sawtooth", .09), 420);
+  }
+  function crashTick(f) {
+    for (const [t, dx, dy] of f.chain) if (f.t === t) { boom(f.x + dx, f.y + dy, false); S.stop = 0; S.shake = Math.max(S.shake, 18); }
+    for (const q of f.pieces) {
+      if (q.land) { if (f.t % 3 === 0 && q.trail.length < 40) q.trail.push({ x: q.x + (Math.random() - .5) * 6, y: q.y - 4, t: 0, fire: Math.random() < 0.4 }); }
+      else { q.vy += 0.22; q.x += q.vx; q.y += q.vy; q.r += q.vr; if (f.t % 2 === 0) q.trail.push({ x: q.x, y: q.y, t: 0, fire: Math.random() < 0.55 });
+        if (q.y >= CRASH_GROUND && q.vy > 0) { q.land = true; q.y = CRASH_GROUND; q.vr = 0; boom(q.x, CRASH_GROUND - 6, true); S.shake = Math.max(S.shake, 26);
+          S.hfx.push({ k: "quake", x: q.x, t: 0 }); if (!f.mush) { f.mush = true; S.hfx.push({ k: "mush", x: q.x, t: 0 }); } } }
+      q.trail.forEach(p => { p.t++; p.y -= 0.5; p.x += Math.sin((p.t + p.x) / 7) * 0.3; }); q.trail = q.trail.filter(p => p.t < 46);
+    }
+  }
+  function drawCrashPiece(ctx, q, vk) {
+    for (const p of q.trail) { const a = 1 - p.t / 46; if (p.fire && p.t < 12) { ctx.fillStyle = p.t < 5 ? `rgba(255,243,191,${a})` : `rgba(255,146,43,${a})`; ctx.beginPath(); ctx.arc(p.x, p.y, 3 + p.t * 0.25, 0, 7); ctx.fill(); }
+      else { ctx.fillStyle = `rgba(40,40,46,${0.55 * a})`; ctx.beginPath(); ctx.arc(p.x, p.y, 3 + p.t * 0.32, 0, 7); ctx.fill(); } }
+    ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.r); ctx.scale(1.7, 1.7);
+    const R = (x, y, w, h, c) => { ctx.fillStyle = K; ctx.fillRect(x - 1, y - 1, w + 2, h + 2); ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+    const burnt = q.land ? "#343a40" : null;
+    if (q.shape === "hbody") { R(-15, -8, 28, 15, burnt || "#3b5a3a"); ctx.fillStyle = "#74c0fc"; ctx.fillRect(4, -6, 8, 6); ctx.fillStyle = "#ff922b"; ctx.fillRect(-12, -5, 6, 6); }
+    else if (q.shape === "rotor") { R(-24, -1, 48, 3, "#ced4da"); R(-2, -3, 4, 6, "#495057"); }
+    else if (q.shape === "tail") { R(-12, -2, 24, 4, burnt || "#2f4a2f"); R(-14, -6, 3, 9, "#adb5bd"); }
+    else if (q.shape === "skid") { R(-11, -1, 22, 2, "#495057"); }
+    else if (q.shape === "fuse") { R(-22, -5, 40, 10, burnt || "#7a8a96"); ctx.fillStyle = "#74c0fc"; ctx.fillRect(12, -3, 5, 3); ctx.fillStyle = "#ff922b"; ctx.fillRect(-20, -3, 8, 6); }
+    else if (q.shape === "wing") { R(-18, -2, 36, 4, burnt || "#5b6b78"); }
+    else if (q.shape === "fin") { R(-4, -8, 8, 14, burnt || "#7a8a96"); ctx.fillStyle = "#e03131"; ctx.fillRect(-3, -7, 6, 3); }
+    else if (q.shape === "prop") { R(-1, -10, 2, 20, "#adb5bd"); R(-10, -1, 20, 2, "#adb5bd"); }
+    else if (q.shape === "turret") { R(-10, -6, 20, 10, burnt || "#6b7d44"); R(8, -4, 20, 3, "#4b5a30"); R(-4, -9, 8, 3, "#ffd43b"); }
+    else if (q.shape === "hull") { R(-20, -6, 40, 10, burnt || "#5c6b3a"); }
+    else if (q.shape === "track") { R(-9, -3, 18, 6, "#212529"); ctx.fillStyle = "#495057"; for (let i = 0; i < 3; i++) ctx.fillRect(-7 + i * 6, -1, 3, 2); }
+    ctx.restore();
+  }
   function vehHit(ss, v, x, y) {
     const st = ss.stat, hatch = v.k === "tank" && y < v.y - 16 && Math.abs(x - v.x) < 7, dmg = hatch ? 2 : 1;
     v.hp -= dmg; v.flash = 8; st.hits++; st.streak++; st.best = Math.max(st.best, st.streak); S.coins += 1;
@@ -370,7 +423,8 @@
     if (v.dead) return; const st = ss.stat; v.dead = true; v.st = 0; v.hp = 0;
     const mega = pts(ss, VEH[v.k].pts); st.ko++; st.veh++; st.boom = (st.boom || 0) + 1; S.coins += 10;
     boom(v.x, v.y - (v.k === "tank" ? 12 : 0), v.k === "tank");
-    S.hfx.push({ k: "pop", x: VW / 2, y: 70, text: rocket ? "ROCKET KILL!" : "MEGA KILL!", sub: `${VEH[v.k].name} +${mega}`, c: "#ff922b", t: -2, big: true });
+    if (rocket) crash(v);
+    S.hfx.push({ k: "pop", x: VW / 2, y: 70, text: rocket ? "ROCKET KILL!" : "MEGA KILL!", sub: `${VEH[v.k].name} +${mega}`, c: "#ff922b", t: rocket ? 20 : -2, big: true });
     if (v.k === "plane" && v.drops && v.drops.length) { v.drops.forEach((d, i) => dropChute(ss, v.x + (i - (v.drops.length - 1) / 2) * 22, v.y + 6, d.kind)); v.drops = []; say("The plane's down! The paratroopers bailed out: get them!", 3); }
     else say(pickOne(["KABOOM! That was a big one.", "Vehicle down! Mega points!", "Whoa! Nice blast!"]), 2);
   }
@@ -416,8 +470,8 @@
   function scopeFrame() {
     const sc = S.scope, ss = sc.nest.sentries;
     S.hfx.forEach(f => { f.t++; if (f.k === "helmet") { f.x += f.vx; f.y += f.vy; f.vy += 0.25; } if (f.k === "casing") { f.x += f.vx; f.y += f.vy; f.vy += 0.35; if (f.y > VH - 6 && f.vy > 0) { f.vy = -f.vy * 0.4; f.vx *= 0.6; } }
-      if (f.k === "rocket" && f.t === 10) vehKill(ss, f.v, true); });
-    S.hfx = S.hfx.filter(f => f.t < ({ pop: 70, helmet: 60, ouch: 50, boom: 60, casing: 55, smoke: 70, puff: 40, clang: 26, rocket: 11, flashpt: 7, flare: 200, bolt: 34 }[f.k] || 26));
+      if (f.k === "rocket" && f.t === 10) vehKill(ss, f.v, true); if (f.k === "crash" && (!S.stop || S.t % 3 === 0)) crashTick(f); });   /* slow motion while the picture freezes */
+    S.hfx = S.hfx.filter(f => f.t < ({ pop: 70, helmet: 60, ouch: 50, boom: 60, crash: 190, kaboom: 110, mush: 150, quake: 40, casing: 55, smoke: 70, puff: 40, clang: 26, rocket: 11, flashpt: 7, flare: 200, bolt: 34 }[f.k] || 26));
     for (const q of ss.list) { if (q.flash > 0) q.flash--; if (q.koT !== undefined) q.koT++; if (q.rag) ragTick(q.rag); if (q.hideIn > 0 && --q.hideIn === 0 && q.alive) { q.state = "hide"; q.st = 0; q.hold = 30; if (q.kind !== "fox") q.x = q.at; } }
     if (S.shake > 0) S.shake--; if (sc.kick > 0) sc.kick *= 0.8; if (sc.kick < 0.3) sc.kick = 0;
     if (S.pip) S.pip.t++;
@@ -450,6 +504,7 @@
       const v = 2.4; if (KEYS.left) sc.x -= v; if (KEYS.right) sc.x += v; if (KEYS.up || KEYS.jump) sc.y -= v; if (KEYS.down) sc.y += v;
       sc.x = Math.max(16, Math.min(VW - 16, sc.x)); sc.y = Math.max(24, Math.min(VH - 30, sc.y));
       if (pressed("fire")) scopeFire();
+      if (pressed("rocket")) scopeRocket();
     } else if (ss.fog > 0) { ss.fog = Math.max(0, ss.fog - 0.04); sc.wipe = 12; if (!wasDuck && ss.fog > 0.3) beep(500, .06, "triangle", .02); }
     if (pressed("leave") || pressed("use")) { ss.card = cardFor(ss, false); return; }
     if (sc.cd > 0) sc.cd--; if (sc.flash > 0) sc.flash--; if (sc.wipe > 0) sc.wipe--;
@@ -874,7 +929,7 @@
       }
       ctx.restore();
       if (v.aim) { const f2 = 2 + 2 * Math.abs(Math.sin(S.t / 3)); ctx.fillStyle = "#ff2b2b"; ctx.fillRect(v.x + v.dir * 14 - f2 * 2, v.y, f2 * 4, 2); ctx.fillRect(v.x + v.dir * 14 - 1, v.y + 1 - f2 * 2, 2, f2 * 4); }
-      if (S.rockets > 0 && S.scope) { const [ax, ay] = sway(), b = vehBox(v); if (ax > b[0] && ax < b[2] && ay > b[1] && ay < b[3]) { ctx.strokeStyle = S.t % 10 < 5 ? "#ff922b" : "#ffd43b"; ctx.lineWidth = 2; ctx.strokeRect(b[0] - 3, b[1] - 3, b[2] - b[0] + 6, b[3] - b[1] + 6); txt(ctx, "ROCKET LOCK", v.x, b[1] - 6, 8, "#ffa94d"); } }
+      if (S.rockets > 0 && S.scope) { const [ax, ay] = sway(), b = vehBox(v); if (ax > b[0] && ax < b[2] && ay > b[1] && ay < b[3]) { ctx.strokeStyle = S.t % 10 < 5 ? "#ff922b" : "#ffd43b"; ctx.lineWidth = 2; ctx.strokeRect(b[0] - 3, b[1] - 3, b[2] - b[0] + 6, b[3] - b[1] + 6); txt(ctx, "ROCKET LOCK: PRESS B", v.x, b[1] - 6, 8, "#ffa94d"); } }
     }
   }
   /* the darkness of the mine and the storm: lights cut holes in it */
@@ -968,7 +1023,7 @@
   function scopeHud(ctx, ss) {
     ctx.fillStyle = "rgba(10,12,30,.78)"; ctx.fillRect(0, 0, VW, 31);
     let x = 8; txt(ctx, `SNIPER ${S.rounds}`, x, 12, 9, "#ffd43b", "left"); x += 66;
-    if (S.rockets) { txt(ctx, `ROCKETS ${S.rockets}`, x, 12, 9, "#ffa94d", "left"); x += 70; }
+    if (S.rockets) { txt(ctx, `ROCKETS ${S.rockets} (B)`, x, 12, 9, "#ffa94d", "left"); x += 92; }
     if (S.boomRounds) { txt(ctx, `BOOM x${S.boomRounds}`, x, 12, 9, "#ff922b", "left"); x += 56; }
     if (ss.x2) { txt(ctx, "x2 POINTS", x, 12, 9, "#ffec99", "left"); x += 64; }
     if (S.shield) txt(ctx, "◆ SHIELD", x, 12, 9, "#9fe7ff", "left");
@@ -1052,6 +1107,14 @@
      a flying helmet, a puff for a miss, a clang on a shield, shell casings and muzzle smoke, and big pop-up words */
   function hitFx(ctx) {
     for (const f of S.hfx) {
+      if (f.k === "mush") { const t = f.t, a = t < 100 ? 1 : 1 - (t - 100) / 50, h = Math.min(90, t * 2.2), cy = CRASH_GROUND - h;      /* a mushroom cloud */
+        ctx.globalAlpha = Math.max(0, a); ctx.fillStyle = "#495057"; ctx.fillRect(f.x - 6 - t * 0.05, cy, 12 + t * 0.1, h);
+        for (let i = 0; i < 7; i++) { const an = i / 7 * Math.PI * 2 + t * 0.03, rr = 14 + Math.min(26, t * 0.5); ctx.fillStyle = t < 18 ? "#ffa94d" : i % 2 ? "#5c5f66" : "#3d4045"; ctx.beginPath(); ctx.arc(f.x + Math.cos(an) * rr * 0.9, cy + Math.sin(an) * rr * 0.45, rr * 0.7, 0, 7); ctx.fill(); }
+        if (t < 30) { ctx.fillStyle = `rgba(255,146,43,${1 - t / 30})`; ctx.beginPath(); ctx.arc(f.x, cy, 18 + t, 0, 7); ctx.fill(); }
+        ctx.globalAlpha = 1; continue; }
+      if (f.k === "quake") { const a = 1 - f.t / 40; ctx.strokeStyle = `rgba(255,220,160,${a})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(f.x, CRASH_GROUND + 2, 10 + f.t * 7, 3 + f.t * 0.9, 0, 0, 7); ctx.stroke();
+        ctx.fillStyle = `rgba(201,180,138,${a * 0.7})`; for (let i = 0; i < 10; i++) { const dx = (i - 4.5) * (6 + f.t * 1.6); ctx.beginPath(); ctx.arc(f.x + dx, CRASH_GROUND - Math.abs(Math.sin(i + f.t / 6)) * 10, 4 + f.t * 0.2, 0, 7); ctx.fill(); } continue; }
+      if (f.k === "crash") { for (const q of f.pieces) drawCrashPiece(ctx, q, f.vk); continue; }
       if (f.k === "muzzle") { const a = 1 - f.t / 26; ctx.fillStyle = `rgba(255,212,59,${a})`; ctx.beginPath(); ctx.arc(f.x - 18, f.y + 3, Math.max(1, 6 - f.t * 0.15), 0, 7); ctx.fill(); continue; }
       if (f.k === "whoosh") { const a = 1 - f.t / 26; ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(VW / 2 - 60 + f.t * 6, 100 + i * 8); ctx.lineTo(VW / 2 - 20 + f.t * 6, 100 + i * 8); ctx.stroke(); } continue; }
       if (f.k === "casing") { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.t * 0.5); ctx.fillStyle = K; ctx.fillRect(-2, -5, 5, 10); ctx.fillStyle = "#fab005"; ctx.fillRect(-1, -4, 3, 8); ctx.fillStyle = "#ffe066"; ctx.fillRect(-1, -4, 1, 8); ctx.restore(); continue; }
@@ -1090,6 +1153,18 @@
         const grow = f.t < 6 ? 1.8 - f.t * 0.13 : 1, a = f.t < 50 ? 1 : 1 - (f.t - 50) / 20, y = f.y - Math.min(f.t, 40) * 0.5;
         ctx.globalAlpha = Math.max(0, a); txt(ctx, f.text, Math.max(70, Math.min(VW - 70, f.x)), Math.max(46, y), Math.round((f.big ? 26 : 15) * grow), f.c); if (f.sub) txt(ctx, f.sub, Math.max(70, Math.min(VW - 70, f.x)), Math.max(46, y) + 14, 9, "#ffd43b"); ctx.globalAlpha = 1;
       }
+    }
+    for (const f of S.hfx) {             /* the giant word goes on top of everything */
+      if (f.k === "kaboom" && f.t >= 0) {                     /* the giant comic word, with a starburst behind it */
+        const g = f.t < 8 ? 2.4 - f.t * 0.17 : 1 + 0.06 * Math.sin(f.t / 3), a = f.t < 80 ? 1 : 1 - (f.t - 80) / 30, cx = f.x + (f.t < 30 ? (Math.random() - .5) * 6 : 0), cy = f.y;
+        ctx.globalAlpha = Math.max(0, a); ctx.save(); ctx.translate(cx, cy); ctx.rotate(-0.08 + 0.03 * Math.sin(f.t / 5));
+        ctx.fillStyle = "#ffd43b"; ctx.strokeStyle = K; ctx.lineWidth = 3; ctx.beginPath(); for (let i = 0; i < 24; i++) { const an = i / 24 * Math.PI * 2, rr = (i % 2 ? 34 : 58) * g; ctx.lineTo(Math.cos(an) * rr * 1.6, Math.sin(an) * rr * 0.7); } ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#ff6b6b"; ctx.beginPath(); for (let i = 0; i < 24; i++) { const an = i / 24 * Math.PI * 2 + 0.13, rr = (i % 2 ? 22 : 40) * g; ctx.lineTo(Math.cos(an) * rr * 1.5, Math.sin(an) * rr * 0.6); } ctx.closePath(); ctx.fill();
+        const sz = Math.round(28 * g); ctx.font = `900 italic ${sz}px Impact, "Arial Black", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+        ctx.lineWidth = 7; ctx.strokeStyle = K; ctx.strokeText(f.word, 0, 0); ctx.fillStyle = "#fff3bf"; ctx.fillText(f.word, 0, 0); ctx.fillStyle = "#ff922b"; ctx.save(); ctx.beginPath(); ctx.rect(-200, 2, 400, 40); ctx.clip(); ctx.fillText(f.word, 0, 0); ctx.restore();
+        ctx.textBaseline = "alphabetic"; ctx.restore(); ctx.globalAlpha = 1;
+        if (f.t < 6) { ctx.fillStyle = `rgba(255,255,255,${0.9 - f.t * 0.15})`; ctx.fillRect(0, 0, VW, VH); }
+        }
     }
   }
 

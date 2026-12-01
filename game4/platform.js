@@ -342,7 +342,7 @@ const PF = (() => {
   /* ---------------- the running game ---------------- */
   let S = null, raf = 0;
   const KEYS = {};
-  const keyMap = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ArrowUp: "up", KeyW: "up", Space: "jump", ArrowDown: "down", KeyS: "down", KeyE: "use", KeyJ: "fire", KeyX: "fire", KeyK: "duck", KeyC: "duck", Escape: "leave", KeyQ: "leave" };
+  const keyMap = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ArrowUp: "up", KeyW: "up", Space: "jump", ArrowDown: "down", KeyS: "down", KeyE: "use", KeyJ: "fire", KeyX: "fire", KeyK: "duck", KeyC: "duck", Escape: "leave", KeyQ: "leave", KeyB: "rocket" };
   function onKey(e, down) {
     if (!S) return;
     if (S.scope && cardUp(S.scope)) { if (down && e.code === "Space") S.anyKey = true; if (e.code === "Space" || keyMap[e.code]) e.preventDefault(); if (!down && keyMap[e.code]) KEYS[keyMap[e.code]] = false; return; }   /* a key let go while a card is up still counts as let go */   /* SPACE closes the ridge report */
