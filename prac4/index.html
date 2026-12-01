@@ -2928,7 +2928,7 @@ const PF = (() => {
 
   /* ---------- the prize wheel (David: "a spin the wheel option … a bazooka … extra bullets …") ---------- */
   const PRIZES = [
-    { k: "bazooka", name: "Bazooka", what: "2 rockets. Put the crosshair on a plane, chopper or tank and press B: one rocket blows it up.", rar: "legendary" },
+    { k: "bazooka", name: "Bazooka", what: "2 rockets. Put the crosshair on a plane, chopper or tank and fire (J): one rocket blows it up.", rar: "legendary" },
     { k: "ammo3", name: "+3 sniper rounds", what: "Three more shots for this ridge and the rest of the stage.", rar: "rare" },
     { k: "thermal", name: "Thermal scope", what: "Enemies glow hot, even in the dark, the fog, the leaves, or hiding behind cover. Decoys show cold.", rar: "epic" },
     { k: "med", name: "Med kit", what: "+1 heart.", rar: "rare" },
@@ -3061,13 +3061,13 @@ const PF = (() => {
     const [ax, ay] = sway(), v = vehAt(ss, ax, ay);
     if (v) return fireRocket(ss, v, ax, ay);
     const any = [ss.trans, ss.veh].find(q => q && !q.dead);
-    msg(any ? "Put the crosshair ON the vehicle, then press B" : "No vehicle to rocket yet: wait for a chopper, tank or plane", 70, "#ffa94d"); beep(220, .06, "triangle", .03);
+    msg(any ? "Put the crosshair ON the vehicle, then fire" : "No vehicle to rocket yet: wait for a chopper, tank or plane", 70, "#ffa94d"); beep(220, .06, "triangle", .03);
   }
   /* ---------- firing ---------- */
   function scopeFire() {
     const sc = S.scope, ss = sc.nest.sentries, st = ss.stat; if (sc.cd > 0 || ss.gate) return;
     const [ax, ay] = sway();
-    if (S.rockets > 0 && vehAt(ss, ax, ay) && !sc.tipB) { sc.tipB = true; msg("Press B to fire the BAZOOKA!", 70, "#ffa94d"); }
+    if (S.rockets > 0) { const v = vehAt(ss, ax, ay); if (v) return fireRocket(ss, v, ax, ay); }   /* J on a vehicle fires the bazooka when you have a rocket (David, Nov 2026) */
     if (S.rounds <= 0) { msg("Out of sniper rounds", 60, "#ffb3b3"); say("Out of rounds! Hang on, a supply drop is coming.", 2); beep(90, .1); return; }
     S.rounds--; sc.cd = 32; sc.flash = 6; sc.kick = 10; st.shots++;
     beep(150, .1); beep(90, .08, "sawtooth"); setTimeout(() => beep(2600, .03, "triangle", .02), 380);
@@ -3184,7 +3184,7 @@ const PF = (() => {
     if (k === "heli") { v.y = 96 + Math.random() * 24; v.hx = 120 + Math.random() * 240; v.state = "in"; }
     if (k === "tank") { v.y = FAR - 2; v.hx = 100 + Math.random() * 280; v.state = "in"; v.shots = 0; }
     ss.veh = v; msg({ heli: "CHOPPER INCOMING! Shoot it before it fires", tank: "A TANK! Hit the hatch on top for double damage" }[k], 110, "#ffd43b"); beep(180, .2, "sawtooth", .04);
-    say(k === "heli" ? `Chopper! ${S.rockets ? "Bazooka time! Aim and press B!" : "3 hits and it blows up."}` : `Tank! ${S.rockets ? "Rocket it: aim and press B!" : "Hit the yellow hatch for double."}`, 2);
+    say(k === "heli" ? `Chopper! ${S.rockets ? "Bazooka time! Aim at it and fire!" : "3 hits and it blows up."}` : `Tank! ${S.rockets ? "Rocket it: aim at it and fire!" : "Hit the yellow hatch for double."}`, 2);
   }
   function launchTransport(ss, group) {
     const w = S.G.world, dir = Math.random() < .5 ? 1 : -1, xs = group.map((g, i) => 130 + (i + 0.5) * (220 / group.length) + Math.random() * 30);
@@ -3808,7 +3808,7 @@ const PF = (() => {
       }
       ctx.restore();
       if (v.aim) { const f2 = 2 + 2 * Math.abs(Math.sin(S.t / 3)); ctx.fillStyle = "#ff2b2b"; ctx.fillRect(v.x + v.dir * 14 - f2 * 2, v.y, f2 * 4, 2); ctx.fillRect(v.x + v.dir * 14 - 1, v.y + 1 - f2 * 2, 2, f2 * 4); }
-      if (S.rockets > 0 && S.scope) { const [ax, ay] = sway(), b = vehBox(v); if (ax > b[0] && ax < b[2] && ay > b[1] && ay < b[3]) { ctx.strokeStyle = S.t % 10 < 5 ? "#ff922b" : "#ffd43b"; ctx.lineWidth = 2; ctx.strokeRect(b[0] - 3, b[1] - 3, b[2] - b[0] + 6, b[3] - b[1] + 6); txt(ctx, "ROCKET LOCK: PRESS B", v.x, b[1] - 6, 8, "#ffa94d"); } }
+      if (S.rockets > 0 && S.scope) { const [ax, ay] = sway(), b = vehBox(v); if (ax > b[0] && ax < b[2] && ay > b[1] && ay < b[3]) { ctx.strokeStyle = S.t % 10 < 5 ? "#ff922b" : "#ffd43b"; ctx.lineWidth = 2; ctx.strokeRect(b[0] - 3, b[1] - 3, b[2] - b[0] + 6, b[3] - b[1] + 6); txt(ctx, "ROCKET LOCK: FIRE!", v.x, b[1] - 6, 8, "#ffa94d"); } }
     }
   }
   /* the darkness of the mine and the storm: lights cut holes in it */
@@ -3903,7 +3903,7 @@ const PF = (() => {
   function scopeHud(ctx, ss) {
     ctx.fillStyle = "rgba(10,12,30,.78)"; ctx.fillRect(0, 0, VW, 31);
     let x = 8; txt(ctx, `SNIPER ${S.rounds}`, x, 12, 9, "#ffd43b", "left"); x += 66;
-    if (S.rockets) { txt(ctx, `ROCKETS ${S.rockets} (B)`, x, 12, 9, "#ffa94d", "left"); x += 92; }
+    if (S.rockets) { txt(ctx, `ROCKETS ${S.rockets}`, x, 12, 9, "#ffa94d", "left"); x += 70; }
     if (S.boomRounds) { txt(ctx, `BOOM x${S.boomRounds}`, x, 12, 9, "#ff922b", "left"); x += 56; }
     if (ss.x2) { txt(ctx, "x2 POINTS", x, 12, 9, "#ffec99", "left"); x += 64; }
     if (S.shield) txt(ctx, "◆ SHIELD", x, 12, 9, "#9fe7ff", "left");
