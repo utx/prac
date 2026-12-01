@@ -388,7 +388,7 @@ const PF = (() => {
     if (S.P.inv > 0 || S.invincible) return;
     if (S.shield) { S.shield = 0; S.P.inv = 90; msg("Shield saved you!", 80, "#9fe7ff"); beep(600, .1, "triangle"); return; }
     S.hearts--; S.lost++; S.P.inv = S.scope ? 30 : 100; if (S.streak) msg("Bullet streak lost", 50, "#ffb3b3"); S.streak = 0; beep(140, .15); msg(why, 70, "#ffb3b3");
-    if (S.hearts <= 0) { if (S.scope) S.scope.lost = true; end(false); }
+    if (S.hearts <= 0) { if (S.scope && !S.scope.nest.boss) { nestLost(); return; } if (S.scope) S.scope.lost = true; end(false); }   /* at a nest: back to the start of that round, not the stage */
   }
   function end(win) {
     if (S.over) return; S.over = true;

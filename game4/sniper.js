@@ -94,10 +94,10 @@
     return ss;
   }
   const foesLeft = ss => ss.list.filter(q => q.alive).length + ss.queue.length + (ss.trans ? ss.trans.drops.length : 0);
-  const pts = (ss, n) => { const v = Math.round(n * (ss.x2 ? 2 : 1)); ss.stat.score = Math.max(0, ss.stat.score + v); return v; };
+  const pts = (ss, n) => { if (ss.noPoints) return 0; const v = Math.round(n * (ss.x2 ? 2 : 1)); ss.stat.score = Math.max(0, ss.stat.score + v); return v; };
 
   /* ---------- the prize wheel (David: "a spin the wheel option … a bazooka … extra bullets …") ---------- */
-  const WHEEL = [
+  const PRIZES = [
     { k: "bazooka", name: "Bazooka", what: "2 rockets. Put the crosshair on a plane, chopper or tank and press B: one rocket blows it up.", rar: "legendary" },
     { k: "ammo3", name: "+3 sniper rounds", what: "Three more shots for this ridge and the rest of the stage.", rar: "rare" },
     { k: "thermal", name: "Thermal scope", what: "Enemies glow hot, even in the dark, the fog, the leaves, or hiding behind cover. Decoys show cold.", rar: "epic" },
@@ -106,6 +106,8 @@
     { k: "ammo6", name: "+6 sniper rounds", what: "Six more shots for this ridge and the rest of the stage.", rar: "epic" },
     { k: "shield", name: "Shield", what: "Blocks the next hit completely (+1 heart instead if you already have one).", rar: "rare" },
     { k: "x2", name: "Double points", what: "Every point on this ridge counts twice.", rar: "legendary" }];
+  /* the wheel's slices (David, Nov 2026: "make the spin the wheel much more likely to give a shield or a bazooka"): 4 of the 14 slices each */
+  const WHEEL = ["bazooka", "ammo3", "shield", "thermal", "bazooka", "med", "shield", "boom", "bazooka", "ammo6", "shield", "x2", "bazooka", "shield"].map(k => PRIZES.find(p => p.k === k));
   function givePrize(ss, k) {
     if (k === "bazooka") S.rockets += 2; if (k === "ammo3") S.rounds += 3; if (k === "ammo6") S.rounds += 6; if (k === "med") S.hearts = Math.min(8, S.hearts + 1);
     if (k === "shield") { if (S.shield) S.hearts = Math.min(8, S.hearts + 1); else S.shield = 1; }
@@ -172,7 +174,7 @@
   /* the start of every round (David, Nov 2026): a splash that says how many enemies there are, and that every one must be knocked out */
   function startSplash(sc, again) {
     const ss = sc.nest.sentries, up = ss.list.filter(q => q.alive), come = ss.queue.map(a => a.kind).concat(ss.trans ? ss.trans.drops.map(d => d.kind || "rifle") : []);
-    sc.splash = { t: 0, again, up: up.length, coming: come.length, foes: up.map(q => [q.kind, true]).concat(come.map(k => [k || "rifle", false])) };
+    sc.splash = { t: 0, again, retry: !!ss.noPoints, up: up.length, coming: come.length, foes: up.map(q => [q.kind, true]).concat(come.map(k => [k || "rifle", false])) };
     beep(196, .15, "sawtooth", .05);
   }
   function drawSplash(ctx, sc) {
@@ -180,7 +182,7 @@
     const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, "rgba(40,6,10,.92)"); g.addColorStop(1, "rgba(8,6,24,.94)"); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
     ctx.save(); ctx.globalAlpha = 0.12; ctx.fillStyle = "#ff6b6b"; for (let i = 0; i < 12; i++) { ctx.save(); ctx.translate(VW / 2, 120); ctx.rotate(i * Math.PI / 6 + t / 90); ctx.fillRect(0, -6, 400, 12); ctx.restore(); } ctx.restore();
     const s1 = ease(t / 12), big = 1 + 1.5 * (1 - s1);
-    ctx.save(); ctx.globalAlpha = s1; txt(ctx, P.again ? "BACK ON THE RIDGE" : "SNIPER ROUND", VW / 2, 40, 12, "#ffd43b"); ctx.restore();
+    ctx.save(); ctx.globalAlpha = s1; txt(ctx, P.retry ? "RETRY FROM THE NEST: NO POINTS THIS TIME" : P.again ? "BACK ON THE RIDGE" : "SNIPER ROUND", VW / 2, 40, 12, P.retry ? "#ffa8a8" : "#ffd43b"); ctx.restore();
     const shown = Math.min(n, Math.max(0, Math.floor((t - 14) / 8) + 1)), num = t < 14 ? 0 : shown;
     ctx.save(); ctx.translate(VW / 2, 86); ctx.scale(big, big); ctx.rotate(-0.04);
     ctx.font = `900 italic 44px Impact, "Arial Black", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round"; ctx.lineWidth = 7; ctx.strokeStyle = K;
@@ -500,8 +502,22 @@
   }
 
   /* ---------- the round, every frame ---------- */
+  /* losing all your hearts at a nest (David, Nov 2026: "when I fail a sniper … I want to restart from the sniper nest (but not get points)"):
+     ROUND LOST, then the same round again from the nest, with hearts back and enough rounds, but it earns no points */
+  function nestLost() {
+    const sc = S.scope; if (sc.lost) return; sc.lost = true; sc.lostT = 0; S.incoming = []; S.shake = 10;
+    beep(110, .4, "sawtooth", .06); setTimeout(() => beep(82, .5, "sawtooth", .06), 220); say("Down! We'll try this ridge again: no points this time.", 4);
+  }
+  function retryNest() {
+    const n = S.scope.nest, old = n.sentries;
+    n.sentries = makeSentries(n); n.sentries.noPoints = true; n.sentries.thermal = old.thermal; n.retries = (n.retries || 0) + 1;
+    S.hearts = Math.max(S.kit.hearts, 3); S.shield = S.kit.shield ? 1 : 0; S.P.inv = 0; S.rounds = Math.max(S.rounds, n.sentries.plan.need + 2);
+    S.hfx = []; S.splats = []; S.stop = 0; S.scope = null;
+    enterNest(n); msg("RETRY: the same ridge again, but this round earns no points", 160, "#ffb3b3");
+  }
   function scopeFrame() {
     const sc = S.scope, ss = sc.nest.sentries;
+    if (sc.lost) { if (++sc.lostT >= 110) retryNest(); return; }
     S.hfx.forEach(f => { f.t++; if (f.k === "helmet") { f.x += f.vx; f.y += f.vy; f.vy += 0.25; } if (f.k === "casing") { f.x += f.vx; f.y += f.vy; f.vy += 0.35; if (f.y > VH - 6 && f.vy > 0) { f.vy = -f.vy * 0.4; f.vx *= 0.6; } }
       if (f.k === "rocket" && f.t === 10) vehKill(ss, f.v, true); if (f.k === "crash" && (!S.stop || S.t % 3 === 0)) crashTick(f); });   /* slow motion while the picture freezes */
     S.hfx = S.hfx.filter(f => f.t < ({ pop: 70, helmet: 60, ouch: 50, boom: 60, crash: 190, kaboom: 110, mush: 150, quake: 40, casing: 55, smoke: 70, puff: 40, clang: 26, rocket: 11, flashpt: 7, flare: 200, bolt: 34 }[f.k] || 26));
@@ -558,8 +574,8 @@
     if (ss.mis.k === "train" && !ss.mis.failed) missionDone(ss);
     if (ss.mis.k === "assault") ss.mis.done = true;
     const won = pts(ss, 500), flaw = ss.hurt ? 0 : pts(ss, 300);
-    ss.bonus = [["Round won", won]].concat(flaw ? [["No hits taken", flaw]] : []).concat(ss.mis.done && MISSIONS[ss.mis.k].bonus ? [[MISSIONS[ss.mis.k].name, Math.round(MISSIONS[ss.mis.k].bonus * (ss.x2 ? 2 : 1))]] : []);
-    S.hfx.push({ k: "pop", x: VW / 2, y: 110, text: "ROUND WON!", sub: `+${won}${flaw ? ` · NO HITS TAKEN +${flaw}` : ""}`, c: "#ffd43b", t: -20, big: true });
+    if (ss.noPoints) ss.bonus = [["Retry from the nest: no points", 0]]; else ss.bonus = [["Round won", won]].concat(flaw ? [["No hits taken", flaw]] : []).concat(ss.mis.done && MISSIONS[ss.mis.k].bonus ? [[MISSIONS[ss.mis.k].name, Math.round(MISSIONS[ss.mis.k].bonus * (ss.x2 ? 2 : 1))]] : []);
+    S.hfx.push({ k: "pop", x: VW / 2, y: 110, text: "ROUND WON!", sub: ss.noPoints ? "THE GATE IS OPEN (a retry: no points)" : `+${won}${flaw ? ` · NO HITS TAKEN +${flaw}` : ""}`, c: "#ffd43b", t: -20, big: true });
     S.coins += 5; beep(392, .1, "triangle"); setTimeout(() => { beep(523, .1, "triangle"); beep(659, .12, "triangle"); }, 150); setTimeout(() => beep(1046, .3, "triangle"), 330);
     say("ROUND WON! The gate is open!", 4);
   }
@@ -1047,7 +1063,7 @@
     ctx.restore();
     /* the rifle's own bits at the bottom: casings and smoke fly out of the frame */
     drawSplats(ctx); drawHealth(ctx); if (!cardUp(sc)) drawPipBox(ctx);
-    if (sc.lost) { ctx.fillStyle = "rgba(120,0,0,.55)"; ctx.fillRect(0, 0, VW, VH); txt(ctx, "ROUND LOST", VW / 2, VH / 2 - 6, 30, "#ffffff"); txt(ctx, "The enemies got you down to zero hearts", VW / 2, VH / 2 + 18, 10, "#ffc9c9"); }
+    if (sc.lost) { ctx.fillStyle = "rgba(120,0,0,.55)"; ctx.fillRect(0, 0, VW, VH); txt(ctx, "ROUND LOST", VW / 2, VH / 2 - 6, 30, "#ffffff"); txt(ctx, "The enemies got you down to zero hearts", VW / 2, VH / 2 + 18, 10, "#ffc9c9"); txt(ctx, "Try this ridge again from the nest (no points this time)", VW / 2, VH / 2 + 36, 10, "#ffe066"); }
     if (sc.splash) return drawSplash(ctx, sc);
     if (cardUp(sc)) return dimOnly(ctx, (sc.wheel || sc.intro || ss.card).t || 20, 10);
     scopeHud(ctx, ss);
@@ -1206,7 +1222,7 @@
   const curSS = () => S && S.scope && S.scope.nest.sentries;
   const aimHere = (x, y) => { const a = S.kit.steady ? 2.5 : 5.5; S.stop = 0; S.scope.x = x - a * Math.sin((S.t + 1) / 23); S.scope.y = y - a * 0.8 * Math.sin((S.t + 1) / 31 + 1); S.scope.cd = 0; return true; };
   const snipeHook = {
-    nests: () => S ? S.ents.filter(e => e.t === "nest").map(e => ({ x: e.x, id: e.id, alive: e.sentries.list.filter(s => s.alive).length, left: foesLeft(e.sentries), total: e.sentries.plan.total, ko: e.sentries.stat.ko, score: e.sentries.stat.score, gate: e.sentries.gate, won: e.sentries.gate, card: !!e.sentries.card, mission: e.sentries.mis.k, mis: Object.assign({}, e.sentries.mis), queue: e.sentries.queue.length, kinds: e.sentries.list.filter(s => s.alive).map(s => s.kind) })) : [],
+    nests: () => S ? S.ents.filter(e => e.t === "nest").map(e => ({ x: e.x, id: e.id, alive: e.sentries.list.filter(s => s.alive).length, left: foesLeft(e.sentries), total: e.sentries.plan.total, ko: e.sentries.stat.ko, score: e.sentries.stat.score, noPoints: !!e.sentries.noPoints, retries: e.retries || 0, gate: e.sentries.gate, won: e.sentries.gate, card: !!e.sentries.card, mission: e.sentries.mis.k, mis: Object.assign({}, e.sentries.mis), queue: e.sentries.queue.length, kinds: e.sentries.list.filter(s => s.alive).map(s => s.kind) })) : [],
     snipe: () => S && snipeTotals(),
     foes: () => { const ss = curSS(); return ss ? ss.list.filter(s => s.alive).map(s => ({ id: s.id, kind: s.kind, state: s.state, x: s.x, y: s.y, hp: s.hp, revived: !!s.revived, lane: s.lane })) : []; },
     bodies: () => { const ss = curSS(); return ss ? ss.list.filter(s => !s.alive).map(s => ({ id: s.id, kind: s.kind, healer: s.healer, land: !!(s.rag && s.rag.land) })) : []; },
@@ -1263,4 +1279,5 @@
     setBiome: k => { if (S) S.G.biome = BIOMES[k]; },
     pip: () => S && S.pip && S.pip.text,
     god: on => { if (S) S.invincible = !!on; },
+    wheelSlices: () => WHEEL.map(p => p.k),
     plan: (L, id) => nestPlan(L, id), FOE, MISSIONS, WHEEL };

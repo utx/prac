@@ -537,7 +537,8 @@ function chestAnswer(i) {
   $("#ch-back").onclick = closeChest;
   S.log.push([q.track, q.rung, ok ? 1 : 0]); save();
 }
-const CHEST_WHEEL = ["bazooka", "med", "shield", "ammo", "bazooka", "boots", "steady", "blaster"];
+/* bazooka and shield come up far more often (David, Nov 2026): 4 of the 13 slices each */
+const CHEST_WHEEL = ["bazooka", "shield", "med", "bazooka", "ammo", "shield", "bazooka", "boots", "shield", "bazooka", "steady", "shield", "blaster"];
 const CW_RAR = { bazooka: "legendary", boots: "epic", steady: "epic", med: "rare", shield: "rare", ammo: "rare", blaster: "rare" };
 function lootHtml(r) { const what = { med: "hearts", ammo: "sniper rounds", blaster: "blaster shots", bazooka: "rockets" }[r.key], change = r.before !== undefined ? ` (${what} ${r.before} → ${r.after})` : "";
   return `<div class="loot"><div class="li">${LOOTART[r.key] ? IMG(LOOTART[r.key]) : r.icon}</div><div class="ln">${esc(r.name)}!</div><div>${esc(r.what)}${change}</div></div>`; }
