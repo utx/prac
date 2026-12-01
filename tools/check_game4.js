@@ -165,18 +165,16 @@ const SOLVE = {
     return (rows[d.i] + rows[d.j] - rows[d.c]) * d.k; },
   "m-data-2": d => sum(d.v.map(r => r[d.asked])),
   "m-data-3": d => d.form === "chain" ? d.v[d.rA][d.cB] : d.syms[d.i] * d.total / sum(d.syms),
-  "m-data-4": d => {
-    const L = ["Ana", "Ben", "Caz", "Dom", "Eli"], v = n => d.vals[L.indexOf(n)];
-    let n = 0;
-    for (const s of d.st) { let m, ok;
-      if ((m = s.match(/^(\w+) has twice as many as (\w+)\.$/))) ok = v(m[1]) === 2 * v(m[2]);
-      else if ((m = s.match(/^(\w+) and (\w+) together have more than (\w+)\.$/))) ok = v(m[1]) + v(m[2]) > v(m[3]);
-      else if ((m = s.match(/most and the fewest is (\d+)\.$/))) ok = Math.max(...d.vals) - Math.min(...d.vals) === +m[1];
-      else if ((m = s.match(/^Altogether there are (\d+) /))) ok = sum(d.vals) === +m[1];
-      else throw new Error("unknown statement " + s);
-      if (ok) n++; }
-    return { text: ["None of them", "1", "2", "3", "All 4"][n] };
-  },
+  "m-data-4": (d, q) => {   /* worked out from what is drawn: option graphs, the table and bars, the Venn numbers, the two graphs */
+    const vs = h => [...h.matchAll(/data-v="([^"]+)"/g)].map(m => +m[1]);
+    if (d.form === "match") { const ok = q.options.map((o, i) => [i, vs(o)]).filter(([, v]) => { const at = n => v[d.ord.indexOf(n)];
+        return d.clues.every(c => c[0] === "most" ? v.every((x, k) => k === d.ord.indexOf(c[1]) || x < at(c[1])) : c[0] === "half" ? 2 * at(c[1]) === at(c[2]) : c[0] === "fewer" ? at(c[2]) - at(c[1]) === c[3] : at(c[1]) === at(c[2])); });
+      return ok.length === 1 ? { opt: ok[0][0] } : { error: `${ok.length} graphs fit every clue` }; }
+    if (d.form === "wrongbar") { const cells = [...q.stem.matchAll(/<td>(\d+)<\/td>/g)].map(m => +m[1]), bars = vs(q.stem); const off = d.labels.filter((n, k) => cells[k] !== bars[k]);
+      return off.length === 1 ? { text: off[0] } : { error: `${off.length} bars differ from the table` }; }
+    if (d.form === "venn") return d.ask === "neither" ? d.N - (d.a + d.b - d.c) : d.a - d.c;
+    const all = vs(q.stem), L1 = all.slice(0, 5), L2 = all.slice(5, 10), imp = L2.map((v, k) => v - L1[k]), top = Math.max(...imp);
+    return imp.filter(x => x === top).length === 1 ? { text: d.labels[imp.indexOf(top)] } : { error: "two improved the most" }; },
   "m-time-1": d => d.blocks ? (d.blocks[2][2] - d.blocks[2][1]) + (d.blocks[4][2] - d.blocks[4][1]) : d.b - d.a,
   "m-time-2": d => ({ text: clockS(d.start + d.M) }),
   "m-time-3": d => { const bus = d.buses.find(b => b[1] >= d.arr); return d.form === "arrive" ? { text: clockS(bus[3]) } : bus[1] - d.arr; },

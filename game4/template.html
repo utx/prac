@@ -194,6 +194,7 @@ canvas#cv { display: block; width: 100%; height: auto; image-rendering: pixelate
 .wheelwrap { position: relative; width: min(62vh, 330px, 100%); margin: 6px auto 0; }
 .wheelwrap svg { width: 100%; height: auto; display: block; filter: drop-shadow(0 8px 16px rgba(0,0,0,.5)); }
 #wheel, #chwheel { transform-box: view-box; transform-origin: 0px 0px; transition: transform 2.4s cubic-bezier(.12,.7,.15,1); }
+.figrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; } .figrow .figure { margin: 0; flex: 1 1 260px; min-width: 0; } .figrow .figure svg { width: 100%; max-width: 396px; height: auto; }
 .chestwheel { text-align: center; margin-top: 8px; } .chestwheel .wheelwrap { width: min(250px, 80vw); }
 .wpin { position: absolute; left: 50%; top: -10px; transform: translateX(-50%); font-size: 34px; color: #fff3bf; text-shadow: 0 3px 0 #1b1440, 0 0 10px #ffb800; z-index: 2; line-height: 1; }
 .prize { display: flex; gap: 12px; align-items: center; justify-content: center; margin: 10px auto 0; max-width: 560px; padding: 10px 14px; border-radius: 14px; background: var(--legendary); box-shadow: 0 0 0 3px #ffe8b0, 0 0 30px rgba(255,170,40,.6); animation: pop .35s ease-out; text-align: left; }

@@ -194,6 +194,7 @@ canvas#cv { display: block; width: 100%; height: auto; image-rendering: pixelate
 .wheelwrap { position: relative; width: min(62vh, 330px, 100%); margin: 6px auto 0; }
 .wheelwrap svg { width: 100%; height: auto; display: block; filter: drop-shadow(0 8px 16px rgba(0,0,0,.5)); }
 #wheel, #chwheel { transform-box: view-box; transform-origin: 0px 0px; transition: transform 2.4s cubic-bezier(.12,.7,.15,1); }
+.figrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; } .figrow .figure { margin: 0; flex: 1 1 260px; min-width: 0; } .figrow .figure svg { width: 100%; max-width: 396px; height: auto; }
 .chestwheel { text-align: center; margin-top: 8px; } .chestwheel .wheelwrap { width: min(250px, 80vw); }
 .wpin { position: absolute; left: 50%; top: -10px; transform: translateX(-50%); font-size: 34px; color: #fff3bf; text-shadow: 0 3px 0 #1b1440, 0 0 10px #ffb800; z-index: 2; line-height: 1; }
 .prize { display: flex; gap: 12px; align-items: center; justify-content: center; margin: 10px auto 0; max-width: 560px; padding: 10px 14px; border-radius: 14px; background: var(--legendary); box-shadow: 0 0 0 3px #ffe8b0, 0 0 30px rgba(255,170,40,.6); animation: pop .35s ease-out; text-align: left; }
@@ -472,7 +473,7 @@ const TRACKS = [
     { title: "Read the scale", builds: "Working out the scale first, then two steps: graphs where only some gridlines have numbers (and bars stop half-way between lines), a graph with no numbers at all where one labelled bar gives the scale, a bar rubbed out that the total gives back, and picture keys of 4, 6 or 8 with half and quarter symbols.", traps: "counting each gridline as 1; guessing the lines go up in 5s or 10s; reading a half-way bar as the next line; adding the bars but not taking them from the total; reading a quarter symbol as a half." },
     { title: "One gap in each row", builds: "Totals tables where every gap is a single subtraction (the same method words every time).", traps: "adding the total in with the numbers; leaving the gap out of the total; taking a number from the wrong row." },
     { title: "A chain of gaps", builds: "Filling one gap opens the next: two steps. Also a picture graph whose key must be worked out from a total.", traps: "answering with the first number found; stopping one step early." },
-    { title: "Which statements are correct?", builds: "Checking several claims about one graph, one at a time, each with a different calculation.", traps: "trusting a claim that is almost right; reading a bar between gridlines wrongly." }] },
+    { title: "Thinking with data", builds: "Using data in four different ways, one check at a time: which graph fits every clue, which bar was drawn wrongly from a table, a Venn diagram with totals (only one group, or neither), and who improved the most when two graphs have different scales.", traps: "a graph that fits all the clues but one; a bar half-way between lines that is right; counting the middle of a Venn diagram twice; choosing the tallest bar instead of the biggest jump; reading two scales as if they were the same." }] },
 
 { id: "time", subject: "maths", name: "Time and timetables", icon: "◷", cat: "Time & timetables",
   ideas: ["An hour is 60 minutes, not 100: never subtract times like ordinary numbers.",
@@ -711,7 +712,7 @@ const TRACKS = [
    --------------------------------------------------------------- */
 (() => {
 const { GIRLS, BOYS } = LIB;
-const { gen, opts, spread, frac, fracT, money, clock, gcd, whyNot, gridSvg, pieSvg, countersSvg, colGraph, pictGraph, scaleSvg, jugSvg, tbl, svg, T, NAMES } = LIB;
+const { gen, opts, spread, shuffleOpts, frac, fracT, money, clock, gcd, whyNot, gridSvg, pieSvg, countersSvg, colGraph, pictGraph, scaleSvg, jugSvg, tbl, svg, T, NAMES } = LIB;
 const M = (track) => TRACKS.find(t => t.id === track).method;
 const ex = (track, body, o) => `<p class="method"><b>Method:</b> ${M(track)}</p>${body}${whyNot(o)}`;
 const fr = v => { /* a value written as n/d (from a [n,d] pair stored on the value) */ return v; };
@@ -945,29 +946,94 @@ gen("m-data-3", "data", 3, R => {
   return { form: "missing key", stem: `<p>The picture graph shows ${what}. The key is missing. Altogether ${total} were ${what.split(" ")[1]}.</p>${pictGraph(rows, "= ?")}<p>${what.includes("shells") ? `How many shells did <b>${names[i]}</b> collect?` : `How many <b>${names[i]}</b> trees were planted?`}</p>`, ...o, data: { form: "key", syms: rows.map(r => r[1]), total, i },
     explain: `<p class="method"><b>Method:</b> Work out the key first: total ÷ number of symbols.</p><p>There are ${rows.reduce((a, r) => a + r[1], 0)} symbols for ${total}, so one symbol = ${total} ÷ ${rows.reduce((a, r) => a + r[1], 0)} = ${k}. ${names[i]}: ${rows[i][1]} × ${k} = <b>${rows[i][1] * k}</b>.</p>${whyNot(o)}` };
 });
+/* Step 4 of graphs (David, Nov 2026: "we are strong on" counting the true statements; "let's go left field"): four kinds of
+   data thinking at test level: which graph fits every clue, spot the bar drawn wrongly, a Venn diagram with totals, and who
+   improved the most across two graphs with different scales. Everything is drawn from `data`; the check reads it back. */
+function miniGraph(labels, vals, max, line) {
+  const W = 168, y = v => 104 - v * 92 / max; let g = "";
+  for (let v = 0; v <= max + 1e-9; v += line) g += `<line x1="26" x2="${W - 4}" y1="${y(v)}" y2="${y(v)}" stroke="#d3d9e3"/>` + (Math.round(v / line) % 2 === 0 ? `<text x="22" y="${y(v) + 4}" font-size="10" fill="${INK}" text-anchor="end">${v}</text>` : "");
+  labels.forEach((n, i) => { const x = 34 + i * 33; g += `<rect x="${x}" y="${y(vals[i])}" width="20" height="${104 - y(vals[i])}" fill="#5c8dd6" stroke="${INK}" stroke-width="1.2" data-v="${vals[i]}"/><text x="${x + 10}" y="118" font-size="11" fill="${INK}" text-anchor="middle">${n}</text>`; });
+  g += `<line x1="26" x2="26" y1="${y(max)}" y2="104" stroke="${INK}" stroke-width="1.5"/><line x1="26" x2="${W - 4}" y1="104" y2="104" stroke="${INK}" stroke-width="1.5"/>`;
+  return `<svg viewBox="0 0 ${W} 124" style="width:100%;max-width:${W}px;height:auto" role="img" aria-label="a small column graph">${g}</svg>`;
+}
+const MS4 = `<p class="method"><b>Method:</b> Read the scale first, then check one thing at a time: one clue, one bar, one region, one person.</p>`;
 gen("m-data-4", "data", 4, R => {
-  const s = R.pick([2, 5, 10]), labels = ["Ana", "Ben", "Caz", "Dom", "Eli"], vals = labels.map(() => s * R.int(1, 9));
-  const thing = R.pick(["points scored", "pages read", "stickers"]);
-  const st = [], trueSet = [];
-  const add = (txt, ok) => { st.push(txt); trueSet.push(ok); };
-  const want = () => R.chance(0.5);
-  /* 1. double */
-  { const w = want(), j = vals.findIndex(v => v <= 4 * s) >= 0 ? R.pick(vals.map((v, k) => v <= 4 * s ? k : -1).filter(k => k >= 0)) : 0, i = (j + R.int(1, 4)) % 5;
-    vals[i] = w ? 2 * vals[j] : 2 * vals[j] + R.pick([-s, s]);
-    if (vals[i] <= 0) vals[i] = 2 * vals[j] + s;
-    add(`${labels[i]} has twice as many as ${labels[j]}.`, vals[i] === 2 * vals[j]); }
-  /* 2. together more than */
-  { let i, j, k; do { i = R.int(0, 4); j = R.int(0, 4); k = R.int(0, 4); } while (new Set([i, j, k]).size < 3); add(`${labels[i]} and ${labels[j]} together have more than ${labels[k]}.`, vals[i] + vals[j] > vals[k]); }
-  /* 3. difference between most and least */
-  { const d = Math.max(...vals) - Math.min(...vals), shown = want() ? d : d + R.pick([-s, s]); add(`The difference between the most and the fewest is ${shown}.`, shown === d); }
-  /* 4. total */
-  { const t = vals.reduce((a, b) => a + b, 0), shown = want() ? t : t + R.pick([-s, s]); add(`Altogether there are ${shown} ${thing}.`, shown === t); }
-  const n = trueSet.filter(Boolean).length;
-  const names = ["None of them", "1", "2", "3", "All 4"];
-  const traps = {}; for (let c = 0; c <= 4; c++) if (c !== n) traps[c] = c < n ? "missed a statement that is true: check each one on its own" : "counted a statement that is almost right as true";
-  const o = { options: names, answer: n, traps };
-  return { form: "statements", stem: `<p>The graph shows the ${thing} of five friends.</p>${colGraph(labels, vals, s * 10, s, thing)}<ol class="sts">${st.map(x => `<li>${x}</li>`).join("")}</ol><p>How many of these statements are correct?</p>`, ...o, data: { vals, st, trueSet },
-    explain: `<p class="method"><b>Method:</b> Read every bar first (the gridlines go up in ${s}s), then check each statement on its own.</p><p>${labels.map((l, i) => `${l} ${vals[i]}`).join(", ")}.</p><ol class="sts">${st.map((x, i) => `<li>${x} <b>${trueSet[i] ? "✓ correct" : "✗ not correct"}</b></li>`).join("")}</ol><p>So <b>${names[n]}</b> ${n === 1 ? "is" : "are"} correct.</p>${whyNot(o)}` };
+  const form = R.pick(["match", "wrongbar", "venn", "improve"]);
+  if (form === "match") {
+    /* which graph fits every clue? */
+    const ppl = R.shuffle(["Ana", "Ben", "Caz", "Dom"]), [X, Y, Z, Wn] = ppl, s = R.pick([5, 10]), max = 10 * s;
+    const xv = s * 2 * R.int(3, 5), yv = xv / 2, d = s * R.int(1, 2), zv = yv - d;
+    if (zv < s) return null;
+    const ord = ["Ana", "Ben", "Caz", "Dom"], at = n => ord.indexOf(n);
+    const mk = f => { const v = [0, 0, 0, 0]; v[at(X)] = xv; v[at(Y)] = yv; v[at(Z)] = zv; v[at(Wn)] = zv; f && f(v); return v; };
+    const thing = R.pick(["points", "goals", "laps", "stickers"]);
+    const clues = [["most", X], ["half", Y, X], ["fewer", Z, Y, d], ["same", Wn, Z]];
+    const say = c => c[0] === "most" ? `${c[1]} scored the most ${thing}.` : c[0] === "half" ? `${c[1]} scored half as many as ${c[2]}.` : c[0] === "fewer" ? `${c[1]} scored ${c[3]} fewer than ${c[2]}.` : `${c[1]} scored the same as ${c[2]}.`;
+    const good = mk(), wrong = [
+      [mk(v => { v[at(Z)] = yv + d; v[at(Wn)] = yv + d; }), `${Z} has ${d} MORE than ${Y} there, not fewer`],
+      [mk(v => { v[at(X)] = yv; v[at(Y)] = xv; }), `${Y} and ${X} are swapped there: ${Y} has the most`],
+      [mk(v => { v[at(Wn)] = zv + s; }), `${Wn} is one line higher than ${Z} there, not the same`],
+      [mk(v => { v[at(Y)] = yv + s; }), `${Y} is one line more than half of ${X} there`]];
+    const keys = new Set([good.join()].concat(wrong.map(w => w[0].join())));
+    if (keys.size !== 5 || wrong.some(w => w[0].some(x => x > max || x <= 0))) return null;
+    const o = shuffleOpts(R, miniGraph(ord, good, max, s), wrong.map(([v, why]) => [miniGraph(ord, v, max, s), why]));
+    return { form, visual: true, stem: `<p>Four friends played a game. Here is what we know about their ${thing}:</p><ol class="sts">${R.shuffle(clues).map(c => `<li>${say(c)}</li>`).join("")}</ol><p>Which graph shows their ${thing}?</p>`, ...o,
+      data: { form, clues, ord },
+      explain: `${MS4}<p>Check each graph against every clue, one at a time, and cross out a graph as soon as one clue fails. The graph that fits: ${X} ${xv} (the most), ${Y} ${yv} (half of ${xv}), ${Z} ${zv} (${d} fewer than ${yv}) and ${Wn} ${zv} (the same as ${Z}).</p><p class="why-not"><b>Why not the others?</b> ${Object.entries(o.traps).map(([i, t]) => `<b>${"ABCDE"[i]}</b>: in that graph ${t}.`).join(" ")}</p>` };
+  }
+  if (form === "wrongbar") {
+    /* a table, and a graph drawn from it with one bar wrong */
+    const labels = ["Ana", "Ben", "Caz", "Dom", "Eli"], [line, every] = R.pick([[4, 5], [10, 5], [2, 5]]), max = line * every * 2, unit = line / 2;
+    const vals = labels.map(() => unit * R.int(2, max / unit - 1));
+    const half = R.int(0, 4); vals[half] = line * R.int(1, max / line - 2) + unit;
+    let bad = R.int(0, 4); if (bad === half) bad = (bad + 1) % 5;
+    for (let k = 0; k < 5; k++) if (k !== half && vals[k] % line) vals[k] -= unit;
+    if (vals.some(v => v <= 0)) return null;
+    const drawn = vals.slice(); drawn[bad] = vals[bad] + (vals[bad] + line <= max - unit && R.chance(0.5) ? line : vals[bad] - line > 0 ? -line : line);
+    const thing = R.pick(["books read", "pancakes eaten", "laps run", "shells found"]);
+    const tall = drawn.indexOf(Math.max(...drawn));
+    const items = labels.map((n, k) => k === bad ? null : [n, k === half ? `${n}'s bar stops half-way between two lines, which is right for ${vals[k]}` : k === tall ? `${n}'s bar is the tallest, but it does match the table (${vals[k]})` : `${n}'s bar matches the table (${vals[k]})`]).filter(Boolean);
+    const o = shuffleOpts(R, labels[bad], items);
+    return { form, stem: `<p>Jo wrote down the ${thing} by five friends, then drew a graph. She made <b>one</b> mistake in the graph.</p>${tbl(["Name", ...labels], [[thing, ...vals]])}${scaleGraph(labels, drawn, { max, line, every, ylabel: thing })}<p>Which friend's bar is wrong?</p>`, ...o,
+      data: { form, vals, drawn, labels },
+      explain: `${MS4}<p>Each line is worth ${line} (the numbers go up by ${line * every} every ${every} lines)${unit !== line ? `, so half-way between two lines is ${unit}` : ""}. Check each bar against the table: ${labels.map((n, k) => `${n} ${drawn[k]}${drawn[k] === vals[k] ? " ✓" : ` ✗ (should be ${vals[k]})`}`).join(", ")}. So <b>${labels[bad]}</b>'s bar is wrong.</p>${whyNot(o)}` };
+  }
+  if (form === "venn") {
+    /* a Venn diagram with totals */
+    const [A, Bn, who] = R.pick([["have a dog", "have a cat", "children in a class"], ["learn piano", "learn guitar", "children in a music club"], ["like apples", "like bananas", "people asked"], ["can swim", "can ride a bike", "children in Year 4"]]);
+    const N = R.int(24, 36), a = R.int(8, 16), b = R.int(6, 14), c = R.int(2, Math.min(a, b) - 2), none = N - (a + b - c);
+    if (none < 2) return null;
+    const ask = R.pick(["neither", "only"]), ans = ask === "neither" ? none : a - c;
+    const wr = ask === "neither" ? [[N - a - b, `took away ${a} and ${b} but the ${c} in the middle were taken away twice`], [a + b - c, "worked out how many are in at least one circle, not outside both"], [N - a - b - c, "took the middle away a third time"], [N - a, `took away only the ${A.replace(/^(\w+) /, "")} group`]]
+      : [[a, `gave the whole left circle, including the ${c} in both`], [c, "gave the middle (both)"], [b - c, "gave the other circle's only part"], [a + c, "added the middle instead of taking it away"]];
+    const o = opts(R, ans, wr);
+    if (!o) return null;
+    const L = A.charAt(0).toUpperCase() + A.slice(1), Rr = Bn.charAt(0).toUpperCase() + Bn.slice(1);
+    let g = `<rect x="6" y="6" width="348" height="214" rx="10" fill="#f8f9fb" stroke="${INK}" stroke-width="2"/>` + T(16, 26, `${N} ${who}`, 'font-weight="700"');
+    g += `<rect x="6" y="6" width="348" height="214" rx="10" fill="none"/><circle cx="140" cy="140" r="66" fill="rgba(92,141,214,.25)" stroke="${INK}" stroke-width="2"/><circle cx="220" cy="140" r="66" fill="rgba(232,163,61,.25)" stroke="${INK}" stroke-width="2"/>`;
+    g += T(110, 62, L, 'text-anchor="middle" font-size="13"') + T(250, 62, Rr, 'text-anchor="middle" font-size="13"') + T(180, 146, String(c), 'text-anchor="middle" font-weight="700"');
+    g += ask === "neither" ? T(322, 206, "?", 'text-anchor="middle" font-size="20" font-weight="700"') : T(112, 146, "?", 'text-anchor="middle" font-size="20" font-weight="700"');
+    const pic = svg(360, 226, g, `a Venn diagram: ${N} ${who}, ${c} in both circles`);
+    return { form, stem: `<p>There are ${N} ${who}. ${a} ${A}, ${b} ${Bn}, and ${c} of them do both (the middle of the diagram).</p>${pic}<p>${ask === "neither" ? `How many ${who.split(" ")[0]} are outside both circles (neither)?` : `How many ${A} but NOT ${Bn.replace(/^(have|learn|like|can) /, "")}?`}</p>`, ...o,
+      data: { form, N, a, b, c, ask },
+      explain: `${MS4}<p>The ${c} in the middle are counted in BOTH groups. ${L} only: ${a} − ${c} = ${a - c}. ${Rr} only: ${b} − ${c} = ${b - c}. In at least one circle: ${a - c} + ${c} + ${b - c} = ${a + b - c}.</p><p>${ask === "neither" ? `Neither: ${N} − ${a + b - c} = <b>${none}</b>.` : `So <b>${a - c}</b> ${A} but not the other.`}</p>${whyNot(o)}` };
+  }
+  /* who improved the most? two graphs, two scales */
+  const labels = ["Ana", "Ben", "Caz", "Dom", "Eli"], thing = R.pick(["spelling score", "laps swum", "pages read", "push-ups"]);
+  let L1, L2, imp, best, tallNow, tallThen, looksBest, found = false;
+  for (let tries = 0; tries < 400 && !found; tries++) {
+    L1 = labels.map(() => 2 * R.int(2, 9)); L2 = labels.map((_, k) => 5 * R.int(Math.ceil(L1[k] / 5), 10));
+    imp = L2.map((v, k) => v - L1[k]); best = imp.indexOf(Math.max(...imp));
+    tallNow = L2.indexOf(Math.max(...L2)); tallThen = L1.indexOf(Math.max(...L1));
+    const looks = L2.map((v, k) => v / 50 - L1[k] / 20); looksBest = looks.indexOf(Math.max(...looks));
+    found = imp.filter(x => x === imp[best]).length === 1 && L2.filter(x => x === L2[tallNow]).length === 1 && tallNow !== best && looksBest !== best;
+  }
+  if (!found) return null;
+  const items = labels.map((n, k) => k === best ? null : [n, k === tallNow ? `${n} has the tallest bar this week, but improved by only ${imp[k]}` : k === looksBest ? `${n}'s bar looks like it grew the most, but the two graphs have different scales: only ${imp[k]} more` : k === tallThen ? `${n} was the best last week, and improved by ${imp[k]}` : `${n} improved by ${imp[k]}`]).filter(Boolean);
+  const o = shuffleOpts(R, labels[best], items);
+  return { form, stem: `<p>The graphs show each friend's ${thing} last week and this week. Look carefully at the scales.</p><div class="figrow">${scaleGraph(labels, L1, { max: 20, line: 2, every: 5, ylabel: "last week" })}${scaleGraph(labels, L2, { max: 50, line: 5, every: 2, ylabel: "this week" })}</div><p>Who improved by the most?</p>`, ...o,
+    data: { form, L1, L2, labels },
+    explain: `${MS4}<p>The two graphs have different scales: last week each line is 2, this week each line is 5. Read both numbers for each friend, then take away: ${labels.map((n, k) => `${n} ${L2[k]} − ${L1[k]} = ${imp[k]}`).join(", ")}. The biggest jump is <b>${labels[best]}</b>'s (${imp[best]}).</p>${whyNot(o)}` };
 });
 
 /* ---------- Time and timetables ---------- */
@@ -4575,7 +4641,7 @@ const PF = (() => {
     for (const [w, y] of words) { const wd = w.length * (5 * B + B) - B; w.split("").forEach((c, i) => T.letters.push({ c, x: Math.round((VW - wd) / 2) + i * (6 * B), y, at: 20 + k++ * 9 })); }
     T.B = B;
     let last = performance.now(), acc = 0;
-    const loop = now => { acc += Math.min(100, now - last); last = now; while (acc >= 1000 / 60) { titleTick(); acc -= 1000 / 60; } if (!T) return; titleDraw(); T.raf = requestAnimationFrame(loop); };
+    const loop = now => { acc += Math.min(100, now - last); last = now; while (acc >= 1000 / 60 && T) { titleTick(); acc -= 1000 / 60; } if (!T) return; titleDraw(); T.raf = requestAnimationFrame(loop); };   /* starting the game can close the title in the middle of a frame */
     T.raf = requestAnimationFrame(loop);
   }
   function titleStop() { if (T) cancelAnimationFrame(T.raf); T = null; }
