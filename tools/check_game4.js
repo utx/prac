@@ -502,6 +502,9 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
     for (let i = 0; i < 20 && !(await pc.isVisible("#scr-result")); i++) await pc.waitForTimeout(150);
     if (!hit || !/OUT OF HEARTS/.test(await pc.textContent("#scr-result"))) bad("touching a runaway visitor should knock you out");
     await pc.evaluate(() => localStorage.clear()); await pc.close(); }
+  /* the wheels land on a shield or a bazooka far more often (David, Nov 2026) */
+  { const odds = await p.evaluate(() => ({ nest: __rr.PF.hook.wheelSlices(), chest: CHEST_WHEEL }));
+    for (const [nm, sl] of Object.entries(odds)) { const f = k => sl.filter(x => x === k).length / sl.length; if (!(f("bazooka") >= 0.28 && f("shield") >= 0.28)) bad(`the ${nm} wheel should give a bazooka or a shield far more often (${sl.join(",")})`); } }
   /* the prize wheel, then the gear card before the round, then the vehicles and the bazooka (with all switched back on) */
   { const pv = await open({ width: 1280, height: 800 });
     await pv.evaluate(() => { window.__noIntro = false; window.__noVeh = false; window.__wheelIdx = 0; __rr.startBrief("3-L1", 0); });
@@ -521,7 +524,8 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
     for (let k = 0; k < 30 && !(await pv.evaluate(() => __rr.PF.hook.wheel().done)); k++) await pv.waitForTimeout(150);
     const w1 = await pv.evaluate(() => __rr.PF.hook.wheel()), g1 = await pv.evaluate(() => __rr.PF.hook.gear());
     if (!w1.done || w1.prize !== "bazooka" || g1.rockets !== r0.rockets + 2) bad(`the wheel should give its prize (the bazooka: 2 rockets) (${JSON.stringify([w1, g1])})`);
-    { const tf = await pv.$eval("#wheel", e => e.style.transform); if (!/rotate\(1777\.5deg\)/.test(tf)) bad(`the wheel should stop with the prize under the pointer (${tf})`); }
+    { const tf = await pv.$eval("#wheel", e => e.style.transform), nS = await pv.evaluate(() => __rr.PF.hook.wheelSlices().length), want = 1800 - 0.5 * 360 / nS;
+      if (!(Math.abs(parseFloat((tf.match(/rotate\(([-\d.]+)deg\)/) || [])[1]) - want) < 0.05)) bad(`the wheel should stop with the prize under the pointer (${tf}, want ${want})`); }
     if (!/You won: Bazooka/.test(await pv.textContent("#ov"))) bad("the wheel should say what was won");
     await pv.waitForTimeout(400); if (shots) await pv.screenshot({ path: path.join(shots, "rr-wheel-won.png") });
     await pv.keyboard.press("Space"); await pv.waitForTimeout(200);
@@ -660,9 +664,15 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
     await H(() => { __rr.PF.hook.setBiome("ice"); __rr.PF.hook.setFog(0.9); }); await pe.keyboard.down("KeyK"); await W(700); await pe.keyboard.up("KeyK");
     if (!((await H(() => __rr.PF.hook.look().fog)) < 0.5)) bad("holding K should wipe a fogged lens");
     /* losing the round: zero hearts at the nest */
-    await H(() => __rr.PF.hook.god(false)); await H(() => __rr.PF.hook.lose());
-    for (let k = 0; k < 20 && !(await pe.isVisible("#scr-result")); k++) await W(150);
-    if (!/ROUND LOST/.test(await pe.textContent("#scr-result"))) bad("losing all your hearts at a nest should lose the round");
+    /* losing the round (David, Nov 2026): ROUND LOST, then the same round again from the nest, hearts back, no points; never back to the start of the stage */
+    const nb = await H(() => { const s = __rr.PF.hook.state(); return { x: s.x, n: __rr.PF.hook.nests().find(n => !n.won) }; });
+    await H(() => __rr.PF.hook.god(false)); await H(() => __rr.PF.hook.lose()); await W(300);
+    if (!(await H(() => __rr.PF.hook.state().scope)) || (await pe.isVisible("#scr-result"))) bad("losing all your hearts at a nest should not end the stage");
+    for (let k = 0; k < 30 && (await H(id => (__rr.PF.hook.nests().find(n => n.id === id) || {}).retries, nb.n.id)) < 1; k++) await W(150);
+    { const st = await H(() => __rr.PF.hook.state()), n = await H(id => __rr.PF.hook.nests().find(n => n.id === id), nb.n.id);
+      if (!st.scope || st.over || !(st.hearts >= 3) || !n || n.retries !== 1 || !n.noPoints || n.left !== n.total || n.score !== 0 || Math.abs(st.x - nb.x) > 2) bad(`losing at a nest should restart that round from the nest with hearts back and no points (${JSON.stringify([st.hearts, st.scope, n])})`);
+      if (shots) await pe.locator("#cv").screenshot({ path: path.join(shots, "rr-nest-retry.png") });
+      await H(() => { __rr.PF.hook.setRounds(30); __rr.PF.hook.quiet && __rr.PF.hook.quiet(); }); }
     await pe.evaluate(() => localStorage.clear()); await pe.close(); }
   /* from Silver Cliffs (world 2) on (David, Nov 2026): moving platforms above the ground, more moving enemies, and air raids */
   { const lay = await p.evaluate(() => { const __stages = __rr.LEVELS.flatMap(L => (L.boss ? [0] : [0, 1, 2]).map(st => Object.assign({ id: `${L.id}#${st + 1}` }, __rr.levelFor(L, st)))); const out = {}; for (const w of [1, 2, 3, 4]) { let high = 0, movers = 0, fliers = 0; for (const L of __stages.filter(L => L.world === w && !L.boss)) { const G = __rr.PF.gen(L);
@@ -728,9 +738,10 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
     for (const [k, n] of Object.entries(f)) if (n < 6) bad(`${k} should come up most of the time in Silver Cliffs (${n} of 12)`); }
   /* losing: one retry with the same kit, then a new briefing */
   /* (losing at a nest shows ROUND LOST first, so wait for the screen rather than a fixed time) */
-  await p.evaluate(() => __rr.PF.hook.lose()); for (let k = 0; k < 30 && !(await p.isVisible("#btn-retry")); k++) await p.waitForTimeout(150);
+  /* (out on the platforms: losing inside a nest now just restarts that round) */
+  await p.evaluate(() => __rr.PF.hook.exitScope()); await p.evaluate(() => __rr.PF.hook.lose()); for (let k = 0; k < 30 && !(await p.isVisible("#btn-retry")); k++) await p.waitForTimeout(150);
   if (!(await p.isVisible("#btn-retry"))) bad("losing should offer a retry with the same kit");
-  await p.click("#btn-retry"); await p.waitForTimeout(300); await p.evaluate(() => __rr.PF.hook.lose()); for (let k = 0; k < 30 && !(await p.isVisible("#scr-result")); k++) await p.waitForTimeout(150);
+  await p.click("#btn-retry"); await p.waitForTimeout(300); await p.evaluate(() => { __rr.PF.hook.exitScope(); __rr.PF.hook.lose(); }); for (let k = 0; k < 30 && !(await p.isVisible("#scr-result")); k++) await p.waitForTimeout(150);
   if (await p.isVisible("#btn-retry")) bad("only one retry per briefing"); if (!(await p.isVisible("#btn-rebrief"))) bad("a new briefing should be offered");
   /* a boss */
   await p.evaluate(() => __rr.startBrief("1-boss"));
