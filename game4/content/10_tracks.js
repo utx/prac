@@ -50,7 +50,7 @@ const TRACKS = [
     { ref: "PT2 Thinking Q7", what: "totals from a bar chart", rungs: [1, 2] },
     { ref: "PT3 Thinking Q7", what: "a table of packs with one swap", rungs: [2, 3] }],
   rungs: [
-    { title: "Read the scale", builds: "Gridlines that go up in 2s, 5s or 10s, and picture keys with half symbols. Then compare two bars.", traps: "counting each gridline as 1; giving one bar instead of the difference; reading half a symbol as a whole one." },
+    { title: "Read the scale", builds: "Working out the scale first, then two steps: graphs where only some gridlines have numbers (and bars stop half-way between lines), a graph with no numbers at all where one labelled bar gives the scale, a bar rubbed out that the total gives back, and picture keys of 4, 6 or 8 with half and quarter symbols.", traps: "counting each gridline as 1; guessing the lines go up in 5s or 10s; reading a half-way bar as the next line; adding the bars but not taking them from the total; reading a quarter symbol as a half." },
     { title: "One gap in each row", builds: "Totals tables where every gap is a single subtraction (the same method words every time).", traps: "adding the total in with the numbers; leaving the gap out of the total; taking a number from the wrong row." },
     { title: "A chain of gaps", builds: "Filling one gap opens the next: two steps. Also a picture graph whose key must be worked out from a total.", traps: "answering with the first number found; stopping one step early." },
     { title: "Which statements are correct?", builds: "Checking several claims about one graph, one at a time, each with a different calculation.", traps: "trusting a claim that is almost right; reading a bar between gridlines wrongly." }] },
