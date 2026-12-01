@@ -17,14 +17,14 @@ const PF = (() => {
   /* every big level is its own place, with its own look and its own hazard (David, Nov 2026: "the levels all look too samey … make them much
      more different and challenging right from the start"). All drawn in code, our own. */
   const BIOMES = {
-    canyon:  { name: "Dusty Canyon",   sky: ["#f6a86b", "#fbe0b8"], far: "#d98a55", mid: "#b65f36", top: "#e8a33d", dirt: "#9c5a32", dirt2: "#874a27", block: "#c97a3e", bg: "mesa",    pieces: ["boulders", "boulders", "crumble"], tip: "Boulders roll down at you: jump them!" },
-    ice:     { name: "Frozen Caves",   sky: ["#0f2a4a", "#3d7bb0"], far: "#2a5680", mid: "#1c3f63", top: "#dff4ff", dirt: "#4f7fa8", dirt2: "#44729a", block: "#9fd3f5", bg: "icecave", pieces: ["iceRun", "iceRun", "icicles"], ice: true, tip: "ICE! You slide. Icicles drop as you pass." },
-    jungle:  { name: "Vine Jungle",    sky: ["#0d3b2e", "#4f9a5a"], far: "#1f5c3a", mid: "#164a2e", top: "#6fcf4a", dirt: "#5a3d22", dirt2: "#4d331c", block: "#8a6a3a", bg: "jungle",  pieces: ["spring", "spring", "thorns", "swoop"], rain: true, tip: "Mushroom pads bounce you high. Thorns hurt!" },
-    foundry: { name: "Lava Foundry",   sky: ["#2a0f0a", "#7a2a12"], far: "#4a1f16", mid: "#33150f", top: "#ff8a3d", dirt: "#4a3b36", dirt2: "#3e312d", block: "#7a6a64", bg: "foundry", pieces: ["jets", "jets", "belts"], lava: true, tip: "Fire jets blast on and off. Mind the lava!" },
-    roofs:   { name: "Neon Rooftops",  sky: ["#0b0b2a", "#3b2a6b"], far: "#1c1a45", mid: "#141236", top: "#7af0ff", dirt: "#2e2f4f", dirt2: "#272844", block: "#5a5f9a", bg: "skyline", pieces: ["belts", "belts", "mover", "gapRun"], tip: "Conveyor belts push you: jump off in time." },
-    peaks:   { name: "Gale Peaks",     sky: ["#6fa8dc", "#e3f1ff"], far: "#a7bfd8", mid: "#7a93b3", top: "#ffffff", dirt: "#6b7d96", dirt2: "#5f7088", block: "#b8c8dc", bg: "peaks",   pieces: ["gapRun", "mover", "crumble"], wind: true, tip: "Wind gusts push you: watch for the arrows!" },
-    mine:    { name: "Lantern Mine",   sky: ["#120d08", "#2b1f14"], far: "#2a2016", mid: "#1e170f", top: "#c9a46a", dirt: "#4a3824", dirt2: "#3f301f", block: "#7a5a32", bg: "mine",    pieces: ["icicles", "crumble", "stones"], dark: true, tip: "It's DARK. Rocks fall from the roof!" },
-    storm:   { name: "Thunder Ridge",  sky: ["#1a1030", "#4b2f6b"], far: "#33224d", mid: "#24183a", top: "#b197fc", dirt: "#3a3046", dirt2: "#2e2638", block: "#6d5a86", bg: "storm",   pieces: ["gapRun", "stones", "mover"], bolts: true, tip: "Lightning hits the glowing mark: move!" } };
+    canyon:  { name: "Dusty Canyon",   sky: ["#f6a86b", "#fbe0b8"], far: "#d98a55", mid: "#b65f36", top: "#e8a33d", dirt: "#9c5a32", dirt2: "#874a27", block: "#c97a3e", bg: "mesa",    pieces: ["boulders", "boulders", "crumble"], zones: ["climb", "cave", "sky"], tip: "Boulders roll down at you: jump them!" },
+    ice:     { name: "Frozen Caves",   sky: ["#0f2a4a", "#3d7bb0"], far: "#2a5680", mid: "#1c3f63", top: "#dff4ff", dirt: "#4f7fa8", dirt2: "#44729a", block: "#9fd3f5", bg: "icecave", pieces: ["iceRun", "iceRun", "icicles"], ice: true, zones: ["cave", "sky", "climb"], tip: "ICE! You slide. Icicles drop as you pass." },
+    jungle:  { name: "Vine Jungle",    sky: ["#0d3b2e", "#4f9a5a"], far: "#1f5c3a", mid: "#164a2e", top: "#6fcf4a", dirt: "#5a3d22", dirt2: "#4d331c", block: "#8a6a3a", bg: "jungle",  pieces: ["spring", "spring", "thorns", "swoop"], rain: true, zones: ["sky", "climb", "cave"], tip: "Mushroom pads bounce you high. Thorns hurt!" },
+    foundry: { name: "Lava Foundry",   sky: ["#2a0f0a", "#7a2a12"], far: "#4a1f16", mid: "#33150f", top: "#ff8a3d", dirt: "#4a3b36", dirt2: "#3e312d", block: "#7a6a64", bg: "foundry", pieces: ["jets", "jets", "belts"], lava: true, zones: ["cave", "climb", "sky"], tip: "Fire jets blast on and off. Mind the lava!" },
+    roofs:   { name: "Neon Rooftops",  sky: ["#0b0b2a", "#3b2a6b"], far: "#1c1a45", mid: "#141236", top: "#7af0ff", dirt: "#2e2f4f", dirt2: "#272844", block: "#5a5f9a", bg: "skyline", pieces: ["belts", "belts", "mover", "gapRun"], zones: ["climb", "sky", "cave"], tip: "Conveyor belts push you: jump off in time." },
+    peaks:   { name: "Gale Peaks",     sky: ["#6fa8dc", "#e3f1ff"], far: "#a7bfd8", mid: "#7a93b3", top: "#ffffff", dirt: "#6b7d96", dirt2: "#5f7088", block: "#b8c8dc", bg: "peaks",   pieces: ["gapRun", "mover", "crumble"], wind: true, zones: ["climb", "sky", "cave"], tip: "Wind gusts push you: watch for the arrows!" },
+    mine:    { name: "Lantern Mine",   sky: ["#120d08", "#2b1f14"], far: "#2a2016", mid: "#1e170f", top: "#c9a46a", dirt: "#4a3824", dirt2: "#3f301f", block: "#7a5a32", bg: "mine",    pieces: ["icicles", "crumble", "stones"], dark: true, zones: ["cave", "climb", "sky"], tip: "It's DARK. Rocks fall from the roof!" },
+    storm:   { name: "Thunder Ridge",  sky: ["#1a1030", "#4b2f6b"], far: "#33224d", mid: "#24183a", top: "#b197fc", dirt: "#3a3046", dirt2: "#2e2638", block: "#6d5a86", bg: "storm",   pieces: ["gapRun", "stones", "mover"], bolts: true, zones: ["sky", "cave", "climb"], tip: "Lightning hits the glowing mark: move!" } };
   const BIOME_ORDER = [["canyon", "ice", "jungle", "foundry"], ["roofs", "peaks", "mine", "storm"], ["ice", "foundry", "canyon", "jungle"], ["mine", "storm", "peaks", "roofs"]];
   const BOSS_BIOME = ["canyon", "peaks", "jungle", "storm"];
   const biomeOf = L => BIOMES[L.biome || (L.boss ? BOSS_BIOME[L.world - 1] : BIOME_ORDER[L.world - 1][(L.k != null ? L.k : (L.seed >>> 3)) % 4])];
@@ -33,9 +33,9 @@ const PF = (() => {
   function rng(seed) { let a = seed >>> 0 || 1; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function gen(L) {
     const r = rng(L.seed), int = (a, b) => a + Math.floor(r() * (b - a + 1)), w = L.world;
-    const len = L.boss ? 56 + 8 * w : 96 + 18 * w;
+    const len = L.boss ? 52 + 8 * w : 96 + 16 * w;
     const map = [...Array(ROWS)].map(() => []), ents = [];
-    let x = 0, gh = 12;
+    let x = 0, gh = 10 + Math.floor(r() * 4);                          /* each stage starts at its own height */
     const ground = (c, h) => { for (let y = 0; y < ROWS; y++) map[y][c] = y >= h ? 1 : 0; };
     const air = c => { for (let y = 0; y < ROWS; y++) map[y][c] = 0; };
     /* the ground enemies, mixed from world 1: crawler bots, hopper bots and spiky rollers */
@@ -43,7 +43,7 @@ const PF = (() => {
     const flat = (n, opt = {}) => { for (let i = 0; i < n; i++) ground(x + i, gh); if (opt.walker && n >= 5) foe(x + Math.floor(n / 2)); if (opt.coins) for (let i = 1; i < n - 1; i += 2) ents.push({ t: "coin", x: (x + i) * TS + 4, y: (gh - 2) * TS + 4 }); x += n; };
     const maxGap = 3, maxStep = w >= 3 ? 3 : 2, walkerP = 0.6 + 0.08 * w, B = biomeOf(L);
     /* the trickier pieces (David, Nov 2026: the start "seems too basic … let's start with some challenge") */
-    const reachCells = [];
+    const reachCells = [], links = [], caves = [], zonesDone = [], zoneAt = [], roofAt = {};
     const piece = name => {
       if (name === "mover") {                       /* a pit too wide to jump: ride the moving platform across */
         const g = int(5, 6 + (w >= 3 ? 1 : 0)); for (let i = 0; i < g; i++) air(x + i);
@@ -56,7 +56,7 @@ const PF = (() => {
         for (let i = 1; i < g; i += 2) ents.push({ t: "coin", x: (x + i) * TS + 4, y: (gh - 2) * TS });
         x += g; flat(int(3, 4));
       } else if (name === "spring") {               /* a cliff too high to jump: bounce off the spring pad */
-        if (gh - 5 < 6) { flat(3); return piece("stones"); }
+        if (gh - 5 < 6) { gh = 11; flat(3); }                            /* (step down first, so there is room for the cliff) */
         flat(2); map[gh][x] = 5; for (let y = gh + 1; y < ROWS; y++) map[y][x] = 1; for (let y = 0; y < gh; y++) map[y][x] = 0; x++;
         flat(2); gh -= 5; ents.push({ t: "ammo", x: x * TS + 4, y: (gh - 2) * TS }); flat(int(4, 6), { coins: true });
       } else if (name === "stones") {               /* stepping stones over a spike pit */
@@ -107,11 +107,88 @@ const PF = (() => {
         flat(2);
       }
     };
-    flat(6);
+
+    /* whole stretches of a different kind of ground (David, Nov 2026: the platforming "seems always the same terrain to navigate").
+       Each stage has two of them (three from world 3), in its own order, and each place leans to its own kinds:
+       a CAVE (a rock roof: low crawls, stalactites to duck under, crushers, things dropping from the roof),
+       a CLIFF CLIMB (ledges zig-zag up a cliff face, or a lift rides up it; then a run along the top) and
+       SKY ISLANDS (no ground at all: floating islands, a spring up to a high one, a moving platform, a crumbling bridge). */
+    const clampH = (h, lo = 8) => Math.max(lo, Math.min(14, h));
+    const roofCols = (a, b, rr) => { for (let c = a; c < b; c++) { for (let y = 0; y <= rr; y++) map[y][c] = 11; roofAt[c] = rr; } };
+    const island = (c0, wd, h) => { for (let c = c0; c < c0 + wd; c++) { air(c); map[h][c] = 1; if (h + 1 < ROWS) map[h + 1][c] = 1; } };
+    const zone = kind => {
+      zonesDone.push(kind); zoneAt.push([kind, x]);
+      if (kind === "cave") {
+        if (gh < 10) { gh = 10; flat(3); }
+        flat(2); const c0 = x, n = int(15, 17 + 2 * w); let k = 0;
+        while (x - c0 < n) {
+          const s0 = x, pk = k === 0 ? 0 : r(); let lowRoof = 0, spikes = false;
+          if (pk < 0.22) {                                  /* a tunnel with a bot, and in the ice or the mine something hangs from the roof */
+            const n0 = int(5, 6); flat(n0, { coins: r() < 0.5 }); if (k > 0 || r() < 0.5) ents.push({ t: "walker", x: (x - 3) * TS, y: gh * TS - 10, y0: gh * TS - 10 });   /* a crawler bot patrols the tunnel */
+            if ((B.ice || B.dark || w >= 3) && x - s0 >= 5) ents.push({ t: "icicle", x: (x - 2) * TS + 4, y: (gh - 4) * TS, y0: (gh - 4) * TS, rock: !B.ice });
+          } else if (pk < 0.42) { lowRoof = 1; flat(int(4, 6), { coins: true }); }        /* a low crawl: no room to jump */
+          else if (pk < 0.64) {                              /* stalactites over a gap: a small jump, not a big one */
+            flat(2); const g = int(1, 2); for (let i = 0; i < g; i++) air(x + i);
+            ents.push({ t: "coin", x: x * TS + 4, y: (gh - 2) * TS }); x += g; flat(2); spikes = true;
+          } else if (pk < 0.8) { gh = clampH(gh + (r() < 0.5 ? -1 : 1), 10); flat(int(4, 5), { walker: r() < 0.5 }); }
+          else { flat(6); ents.push({ t: "crusher", x: (s0 + 2) * TS, y: (gh - 4) * TS, y0: (gh - 4) * TS, y1: gh * TS - 14, ph: int(0, 120) }); }
+          if (spikes) { roofCols(s0, x, gh - 6); for (let c = s0 + 1; c < x - 1; c++) map[gh - 5][c] = 10; }
+          else roofCols(s0, x, lowRoof ? gh - 3 : gh - 5);
+          k++;
+        }
+        caves.push([c0, x]); flat(5);
+      } else if (kind === "climb") {
+        if (gh < 11) { gh = clampH(gh + 3); flat(3); }
+        const n = gh >= 13 && w >= 2 ? 3 : 2, top = gh - 3 * n;
+        flat(2);
+        if (r() < (B.bg === "skyline" || B.bg === "mine" || B.bg === "foundry" ? 0.7 : 0.35)) {     /* a lift up the cliff face, over a drop */
+          flat(2); for (let i = 0; i < 3; i++) air(x + i);
+          ents.push({ t: "mover", vert: true, x: x * TS, y: gh * TS, wd: 3 * TS, x0: x * TS, x1: x * TS, y0: top * TS, y1: gh * TS, v: -(0.7 + 0.1 * w) });
+          links.push({ c0: x, c1: x + 2, from: gh, to: top });
+          for (let i = 0; i < 3; i++) reachCells.push([x + i, gh], [x + i, top]);
+          ents.push({ t: "coin", x: (x + 1) * TS + 4, y: (gh - 3 * n + 2) * TS }); x += 3;
+        } else {                                             /* ledges zig-zag up beside the cliff */
+          const x0 = x; flat(7, { walker: r() < 0.5 });
+          for (let i = 1; i <= n; i++) { const a = (n - i) % 2 === 0 ? x0 + 4 : x0, row = gh - 3 * i; for (let j = 0; j < 3; j++) map[row][a + j] = 2; ents.push({ t: i === n ? "ammo" : "coin", x: (a + 1) * TS + 4, y: (row - 2) * TS }); }
+          if (w >= 2) ents.push({ t: "swooper", x: (x0 + 3) * TS, y: (top - 1) * TS, y0: (top - 1) * TS, x0: (x0 + 3) * TS });
+          ents.push({ t: "drone", x: (x0 + 3) * TS, y: (gh - 5) * TS, y0: (gh - 5) * TS });
+        }
+        gh = top; const run = int(6, 8), r0 = x; flat(run, { coins: true }); ents.push({ t: "hopper", x: (r0 + run - 2) * TS, y: gh * TS - 10, y0: gh * TS - 10 });   /* the run along the top, with a hopper bot */
+        if (w >= 2 && r() < 0.5) { const s1 = x - 5; map[gh - 1][s1] = 3; }
+        gh = clampH(top + int(4, 6)); flat(5);
+      } else {                                               /* sky islands over a drop with no bottom */
+        flat(2); const end = x + int(15, 17 + 2 * w); let h = clampH(gh, 6), k = 0;
+        while (x < end) {
+          const pk = k === 0 ? 0 : r();
+          if (pk < 0.5) { const g = int(1, 3); for (let i = 0; i < g; i++) air(x + i); if (k === 1 || (k === 3 && w >= 2)) ents.push({ t: "drone", x: x * TS, y: (h - 5) * TS, y0: (h - 5) * TS }); x += g; h = Math.max(6, Math.min(13, h + (g === 3 ? int(-1, 1) : int(-2, 2)))); const wd = int(2, 4); island(x, wd, h); ents.push({ t: "coin", x: (x + 1) * TS + 4, y: (h - 2) * TS }); x += wd; }
+          else if (pk < 0.66 && h >= 10) {                   /* a spring pad up to a high island */
+            air(x); air(x + 1); x += 2; island(x, 3, h); map[h][x + 1] = 5; x += 3; const g = int(2, 3); for (let i = 0; i < g; i++) air(x + i); x += g;
+            h -= int(4, 5); island(x, 3, h); ents.push({ t: "ammo", x: (x + 1) * TS + 4, y: (h - 2) * TS }); x += 3;
+          } else if (pk < 0.84) {                            /* a moving platform over a wide gap */
+            const g = int(5, 6); for (let i = 0; i < g; i++) { air(x + i); reachCells.push([x + i, h]); }
+            ents.push({ t: "mover", x: x * TS, y: h * TS, wd: 3 * TS, x0: x * TS, x1: (x + g - 3) * TS, v: 0.6 + 0.1 * w });
+            x += g; island(x, 3, h); x += 3;
+          } else {                                           /* a crumbling bridge between islands */
+            const g = int(3, 5); for (let i = 0; i < g; i++) { air(x + i); map[h][x + i] = 6; } ents.push({ t: "coin", x: (x + 1) * TS + 4, y: (h - 2) * TS }); x += g; island(x, 2, h); x += 2;
+          }
+          if (w >= 2 && r() < 0.3) ents.push({ t: "swooper", x: (x - 2) * TS, y: Math.max(2, h - 6) * TS, y0: Math.max(2, h - 6) * TS, x0: (x - 2) * TS });
+          k++;
+        }
+        const g = int(1, 2); for (let i = 0; i < g; i++) air(x + i); x += g; gh = clampH(h); flat(5);
+      }
+    };
+    flat(int(5, 7));
     ents.push({ t: "check", x: 2 * TS, y: gh * TS });
+    { const d = int(-1, 1); if (d) { gh += d; flat(int(2, 4)); } }
     /* the opening challenge: every stage starts with a moving platform and a crumbling bridge (boss runs too) */
-    piece(w >= 2 ? "skyway" : "mover"); piece("crumble"); piece(B.pieces[0]);          /* … and straight away, this place's own hazard */
+    /* (in either order, so no two stages start the same way) */
+    const opening = [w >= 2 ? "skyway" : "mover", "crumble"]; if (r() < 0.5) opening.reverse();
+    piece(opening[0]); piece(opening[1]); piece(B.pieces[0]);          /* … and straight away, this place's own hazard */
     let chests = 0, sinceCheck = 0, nests = 0, wantNests = L.boss ? 0 : w <= 2 ? 2 : 3, sinceNest = 0;
+    /* this stage's terrain zones: its own pick and order from the place's kinds */
+    const kinds = B.zones.slice(); for (let i = kinds.length - 1; i > 0; i--) { const j = int(0, i); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
+    const zoneList = kinds.slice(0, L.boss ? 1 : w <= 2 ? 2 : 3), zoneX = zoneList.map((_, i) => i === 0 ? x + int(0, 6) : Math.round(len * (zoneList.length === 2 ? 0.55 : i === 1 ? 0.45 : 0.68)));
+    let zi = 0;
     while (x < len - 14) {
       const k = r();
       if (sinceCheck > 30) { flat(4); ents.push({ t: "check", x: (x - 2) * TS, y: gh * TS }); sinceCheck = 0; continue; }
@@ -119,6 +196,7 @@ const PF = (() => {
         ents.push({ t: "sign", x: (x - 5) * TS, y: gh * TS, nest: nests }); ents.push({ t: "ammo", x: (x - 2) * TS + 4, y: (gh - 4) * TS }); flat(3); ents.push({ t: "nest", x: (x) * TS, y: gh * TS, id: nests }); flat(4); ground(x, gh); for (let y = 0; y < gh; y++) map[y][x] = 4; ents.push({ t: "gate", x: x * TS, y: gh * TS, col: x, nest: nests }); x++; flat(3); nests++; sinceNest = 0; sinceCheck += 8; continue;
       }
       if (!L.boss && chests < 2 && x >= Math.round(len * (chests ? 0.68 : 0.3))) { flat(2); ents.push({ t: "chest", x: x * TS + 2, y: gh * TS - 12 }); flat(4); chests++; continue; }
+      if (zi < zoneList.length && x >= zoneX[zi]) { flat(3); ents.push({ t: "check", x: (x - 2) * TS, y: gh * TS }); sinceCheck = 0; const x1 = x; zone(zoneList[zi++]); sinceNest += x - x1; continue; }
       if (k < 0.06) { if (w >= 2 && r() < 0.6) piece("highway"); else flat(int(4, 6), { walker: r() < walkerP, coins: r() < 0.5 }); }
       else if (k < 0.18) {                                            /* a gap with coins over it */
         const g = int(2, maxGap); for (let i = 0; i < g; i++) air(x + i);
@@ -163,6 +241,9 @@ const PF = (() => {
       else piece("tiers");
       sinceCheck += 6; sinceNest += 6;
     }
+    while (!L.boss && zi < zoneList.length) zone(zoneList[zi++]);
+    while (!L.boss && chests < 2) { flat(2); ents.push({ t: "chest", x: x * TS + 2, y: gh * TS - 12 }); flat(4); chests++; }
+    while (nests < wantNests) { flat(6); ents.push({ t: "sign", x: (x - 5) * TS, y: gh * TS, nest: nests }); flat(3); ents.push({ t: "nest", x: x * TS, y: gh * TS, id: nests }); flat(4); ground(x, gh); for (let y = 0; y < gh; y++) map[y][x] = 4; ents.push({ t: "gate", x: x * TS, y: gh * TS, col: x, nest: nests }); x++; flat(3); nests++; }
     if (L.boss) {
       /* the boss arena: a flat floor one screen wide, a ledge on each side to hide on when the boss rolls */
       flat(4); ents.push({ t: "check", x: (x - 2) * TS, y: gh * TS }); flat(3);
@@ -173,18 +254,18 @@ const PF = (() => {
       x += ARENA_W; flat(1);
     }
     else { flat(12); ents.push({ t: "goal", x: (x - 5) * TS, y: gh * TS }); }
-    ents.push({ t: "crate", x: 5 * TS, y: 12 * TS - 12 });                // a small blaster crate near the start
+    { let r0 = 0; while (r0 < ROWS - 1 && map[r0][5] !== 1) r0++; ents.push({ t: "crate", x: 5 * TS, y: r0 * TS - 12 }); }   // a small blaster crate near the start                // a small blaster crate near the start
     { const sentries = L.boss ? 0 : [...Array(nests)].reduce((a, _, i) => a + nestPlan(L, i).need, 0), have = () => ents.filter(e => e.t === "ammo").length;
       const coins = ents.filter(e => e.t === "coin"); for (const st of [3, 2, 1]) for (let i = 0; have() < sentries + 3 && i < coins.length; i += st) coins[i].t = "ammo";
-      for (let c = 12; have() < sentries + 3 && c < x - 12; c += have() < sentries ? 3 : 5) { let r0 = 0; while (r0 < ROWS && map[r0][c] !== 1) r0++; if (r0 < ROWS && map[r0 - 1][c] === 0 && !ents.some(e => Math.abs(e.x - c * TS) < 20 && e.t !== "coin")) ents.push({ t: "ammo", x: c * TS + 4, y: (r0 - 3) * TS }); } }
+      for (let c = 12; have() < sentries + 3 && c < x - 12; c += have() < sentries ? 3 : 5) { let r0 = 0; while (r0 < ROWS && map[r0][c] !== 1) r0++; if (r0 < ROWS && r0 >= 3 && roofAt[c] === undefined && map[r0 - 1][c] === 0 && map[r0 - 3][c] === 0 && !ents.some(e => Math.abs(e.x - c * TS) < 20 && e.t !== "coin")) ents.push({ t: "ammo", x: c * TS + 4, y: (r0 - 3) * TS }); } }
     const cols = x;
     for (let y = 0; y < ROWS; y++) for (let c = 0; c < cols; c++) map[y][c] = map[y][c] || 0;
     /* hearts: one spare in the middle of longer levels */
     const mid = ents.filter(e => e.t === "check")[1]; if (mid) ents.push({ t: "heart", x: mid.x + 24, y: mid.y - 40 });
     if (B.dark) for (const e of ents.filter(e => e.t === "check" || e.t === "nest" || e.t === "chest")) ents.push({ t: "lantern", x: e.x + 8, y: e.y - 40 });
-    return { map, ents, cols, theme: B, biome: B, world: w, reachCells };
+    return { map, ents, cols, theme: B, biome: B, world: w, reachCells, links, caves, zones: zonesDone, zoneAt, roofAt };
   }
-  const solidAt = (G, c, r) => { if (c < 0) return true; if (c >= G.cols) return true; if (r < 0) return false; if (r >= ROWS) return false; const t = G.map[r][c]; return t === 1 || t === 2 || t === 5 || t === 7 || t === 8 || t === 9 || (t === 6 && !(G.broken && G.broken[c + "," + r])) || (t === 4 && !G.open && !(G.gateOpen && G.gateOpen[c])); };
+  const solidAt = (G, c, r) => { if (c < 0) return true; if (c >= G.cols) return true; if (r < 0) return false; if (r >= ROWS) return false; const t = G.map[r][c]; return t === 1 || t === 2 || t === 11 || t === 5 || t === 7 || t === 8 || t === 9 || (t === 6 && !(G.broken && G.broken[c + "," + r])) || (t === 4 && !G.open && !(G.gateOpen && G.gateOpen[c])); };
   const spikeAt = (G, c, r) => c >= 0 && c < G.cols && r >= 0 && r < ROWS && G.map[r][c] === 3;
 
   /* one physics step for a body {x, y, vx, vy, ground} with input {dir, jump (held), jumpPressed} */
@@ -212,6 +293,7 @@ const PF = (() => {
     else if (b.vy < 0) { const r = Math.floor(b.y / TS); for (let c = l; c <= rr; c++) if (solidAt(G, c, r)) { b.y = (r + 1) * TS; b.vy = 0; break; } }
     b.onSpike = false;
     for (let c = l; c <= rr; c++) { const r = Math.floor((b.y + PH.h - 4) / TS); if (spikeAt(G, c, r)) b.onSpike = true; }
+    { const rh = Math.floor((b.y + 3) / TS); if (rh >= 0 && rh < ROWS) for (let c = Math.floor((b.x + 2) / TS); c <= Math.floor((b.x + PH.w - 3) / TS); c++) if (c >= 0 && c < G.cols && G.map[rh][c] === 10) b.onSpike = true; }   /* a stalactite: mind your head */
   }
 
   /* ---------------- can the goal be reached? (uses the same physics, no double jump) ---------------- */
@@ -220,7 +302,8 @@ const PF = (() => {
     const gx = Math.floor(goal.x / TS);
     const startC = 2, stand = new Map(), queue = [];
     const groundRow = c => { for (let r = 0; r < ROWS; r++) if (solidAt(G, c, r)) return r; return -1; };
-    const add = (x, y) => { const c = Math.floor((x + PH.w / 2) / TS), k = c + "," + Math.round(y); if (!stand.has(k)) { stand.set(k, [x, y]); queue.push([x, y]); } };
+    const add = (x, y) => { const c = Math.floor((x + PH.w / 2) / TS), k = c + "," + Math.round(y); if (!stand.has(k)) { stand.set(k, [x, y]); queue.push([x, y]);
+      const row = Math.round((y + PH.h) / TS); for (const l of G.links) if (row === l.from && c >= l.c0 && c <= l.c1) add(l.c0 * TS + 3, l.to * TS - PH.h); } };   /* ride a lift up */
     add(startC * TS + 3, groundRow(startC) * TS - PH.h);
     const tries = [];
     for (const dir of [1, -1]) for (const hold of [0, 3, 7, 11, 16, 99]) for (const run of [0, 1]) for (const stopAt of [999, 20, 12]) tries.push([dir, hold, run, stopAt]);
@@ -327,8 +410,10 @@ const PF = (() => {
     const dir = (KEYS.right ? 1 : 0) - (KEYS.left ? 1 : 0); if (dir) P.face = dir;
     const jp = pressed("jump") || pressed("up");
     /* moving platforms: they move first, and carry the hero standing on them */
-    for (const e of S.ents) if (e.t === "mover") { e.dx = e.v; e.x += e.v; if (e.x <= e.x0 || e.x >= e.x1) { e.x = Math.max(e.x0, Math.min(e.x1, e.x)); e.v = -e.v; } }
-    if (P.onMover) P.x += P.onMover.dx;
+    for (const e of S.ents) if (e.t === "mover") {
+      if (e.vert) { e.dx = 0; if (e.wait > 0) { e.wait--; e.dy = 0; continue; } e.dy = e.v; e.y += e.v; if (e.y <= e.y0 || e.y >= e.y1) { e.y = Math.max(e.y0, Math.min(e.y1, e.y)); e.v = -e.v; e.wait = 50; } }
+      else { e.dx = e.v; e.dy = 0; e.x += e.v; if (e.x <= e.x0 || e.x >= e.x1) { e.x = Math.max(e.x0, Math.min(e.x1, e.x)); e.v = -e.v; } } }
+    if (P.onMover) { P.x += P.onMover.dx; P.y += P.onMover.dy; if (P.onMover.vert && !S.tipLift) { S.tipLift = true; msg("LIFT! Ride it up, then step off at the top", 90, "#ffd43b"); } }
     hazardTick(P, G);
     if (!S || S.over) return;
     const footY = P.y + PH.h;
@@ -346,6 +431,8 @@ const PF = (() => {
     if (P.dbl > 0) { P.dbl--; if (P.dbl === 9) { burst(P.x + 5, P.y + 14, "#9fe7ff", 6); beep(620, .05); if (!S.tipBoots) { S.tipBoots = true; msg("BOOTS: a second jump in mid-air!", 80, "#b197fc"); } } }
     if (!S.tipStart && S.t === 200) { S.tipStart = true; const k = S.kit; msg(`Your kit: ${S.hearts} hearts${k.shield ? ", a shield" : ""}${k.boots ? ", double-jump boots" : ""}${k.steady ? ", a steady scope" : ""}, ${S.ammo} blaster shots, ${S.rounds} sniper rounds`, 200, "#9fe7ff"); }
     if (P.inv > 0) P.inv--;
+    { const pc = Math.floor((P.x + 5) / TS); S.zoneTip = S.zoneTip || {};
+      for (const [a, b] of G.caves) if (pc >= a && pc < b && !S.zoneTip["c" + a]) { S.zoneTip["c" + a] = 1; if (!S.tipCave) { S.tipCave = true; msg("INTO THE CAVE! Low roof: mind your head", 100, "#ffd43b"); } } }
     /* the boss arena: once inside, its walls close and the camera holds still */
     if (!S.arena) { const a = S.ents.find(e => e.t === "arena"); if (a && P.x > a.x + 2 * TS) startArena(a); }
     if (S.arena) { const A = S.arena; if (P.x < A.L + 10) { P.x = A.L + 10; P.vx = Math.max(0, P.vx); } if (P.x > A.R - 10 - PH.w) { P.x = A.R - 10 - PH.w; P.vx = Math.min(0, P.vx); } bossTick(); if (!S || S.over) return; }
@@ -442,6 +529,12 @@ const PF = (() => {
         else if (!e.done) { e.vy = (e.vy || 0) + 0.35; e.y += e.vy; const rr = Math.floor((e.y + 10) / TS);
           if (hit(e.x - 3, e.y, 6, 12)) { hurt(e.rock ? "A rock fell on you!" : "An icicle fell on you!"); e.done = true; e.alive = false; burst(e.x, e.y + 8, e.rock ? "#8c6a4a" : "#dff4ff", 10); }
           else if (solidAt(G, Math.floor(e.x / TS), rr) || e.y > ROWS * TS) { e.done = true; e.alive = false; burst(e.x, e.y + 8, e.rock ? "#8c6a4a" : "#dff4ff", 12); beep(e.rock ? 90 : 1200, .08, "triangle", .03); } }
+      } else if (e.t === "crusher") {                                /* a cave crusher: rests up, shakes, slams down, rises slowly */
+        const c = (S.t + e.ph) % 170; e.warn = c >= 70 && c < 96;
+        e.y = c < 96 ? e.y0 : c < 104 ? e.y0 + (e.y1 - e.y0) * (c - 95) / 8 : c < 130 ? e.y1 : e.y1 - (e.y1 - e.y0) * (c - 129) / 40;
+        if (c === 103 && Math.abs(P.x - e.x) < 260) { S.shake = Math.max(S.shake, 4); beep(70, .2, "sawtooth", .06); burst(e.x + 16, e.y1 + 14, "#ced4da", 8); }
+        if (c >= 96 && c < 130 && hit(e.x + 1, e.y, 2 * TS - 2, 14)) hurt("Squashed by a crusher: wait till it lifts!");
+        if (!S.tipCrush && Math.abs(P.x - e.x) < 90) { S.tipCrush = true; msg("CRUSHER! Wait for it to lift, then run under", 90, "#ffb3b3"); }
       } else if (e.t === "boulder") {                                /* rolls at you when you come near, then comes back again */
         if (!e.roll) { if (P.x > e.x - 200 && P.x < e.x) { e.roll = true; e.vx = -1.6 - 0.2 * G.world; e.vy = 0; } }
         else { e.vy += 0.3; e.x += e.vx; e.y += e.vy; e.spin = (e.spin || 0) + e.vx * 0.12;
@@ -462,7 +555,7 @@ const PF = (() => {
     if (B.bolts) {
       S.zap = S.zap || { t: 160 }; const z = S.zap; z.t--;
       if (z.t === 70) { z.x = P.x + 5 + P.vx * 40 + (Math.random() - .5) * 40; z.y = groundBelow(z.x); }
-      if (z.t === 0) { S.zapF = 8; S.shake = 8; beep(70, .3, "sawtooth", .07); burst(z.x, z.y, "#e5dbff", 16); if (Math.abs(P.x + 5 - z.x) < 14 && P.y + PH.h > z.y - 40) hurt("Struck by lightning: move away from the glowing mark!"); }
+      if (z.t === 0) { S.zapF = 8; S.shake = 8; beep(70, .3, "sawtooth", .07); burst(z.x, z.y, "#e5dbff", 16); if (Math.abs(P.x + 5 - z.x) < 14 && P.y + PH.h > z.y - 40 && P.y < z.y + 4) hurt("Struck by lightning: move away from the glowing mark!"); }
       if (z.t <= -12) z.t = 150 + Math.floor(Math.random() * 90) - 20 * G.world;
     }
   }
@@ -730,6 +823,7 @@ const PF = (() => {
       return;
     }
     if (window.__noCritter) return;
+    if (S.critT <= 1 && S.G.caves.some(([a, b]) => S.P.x / TS > a - 30 && S.P.x / TS < b + 30)) { S.critT = 120; return; }   /* not in or near a cave */
     if (--S.critT <= 0) { spawnCritter(); S.critT = 1200 + Math.floor(Math.random() * 1200); }
   }
   /* the picture is drawn into a small canvas first, so it can get a thick black outline and stand out from the ground */
@@ -922,9 +1016,21 @@ const PF = (() => {
     ctx.save(); if (S.shake > 0) ctx.translate(Math.round((Math.random() - .5) * S.shake), Math.round((Math.random() - .5) * S.shake));
     drawBG(ctx, G, th);
     const c0 = Math.floor(S.cam / TS), c1 = c0 + Math.ceil(VW / TS) + 1, ox = -Math.round(S.cam);
+    /* inside a cave: a dark rock wall behind, with a few stones and drips, so the sky is shut out */
+    for (let c = c0; c <= c1 && c < G.cols; c++) { const rr = G.roofAt[c]; if (rr === undefined) continue; const x = c * TS + ox, y0 = (rr + 1) * TS;
+      ctx.fillStyle = "#17110d"; ctx.fillRect(x, y0, TS, VH - y0); ctx.fillStyle = "rgba(255,255,255,.05)"; for (let k = 0; k < 3; k++) ctx.fillRect(x + (c * 7 + k * 5) % 13, y0 + 6 + ((c * 13 + k * 23) % Math.max(8, VH - y0 - 10)), 3, 2);
+      if (G.roofAt[c - 1] === undefined || G.roofAt[c + 1] === undefined) { ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(x + (G.roofAt[c - 1] === undefined ? 0 : TS - 4), y0, 4, VH - y0); } }
+    /* lift rails, behind the lift */
+    for (const e of S.ents) if (e.t === "mover" && e.vert) { const x = e.x + ox; if (x < -60 || x > VW + 20) continue; ctx.fillStyle = "#495057"; ctx.fillRect(x + 2, e.y0 - 6, 3, e.y1 - e.y0 + 14); ctx.fillRect(x + e.wd - 5, e.y0 - 6, 3, e.y1 - e.y0 + 14); ctx.fillStyle = "#868e96"; for (let yy = e.y0; yy < e.y1 + 8; yy += 10) { ctx.fillRect(x + 2, yy, 3, 2); ctx.fillRect(x + e.wd - 5, yy, 3, 2); }
+      ctx.fillStyle = "#1b1b2f"; ctx.fillRect(x + e.wd / 2 - 1, e.y0 - 10, 2, e.y - e.y0 + 10); ctx.fillStyle = "#ffd43b"; ctx.fillRect(x - 2, e.y0 - 12, e.wd + 4, 4); }
     for (let c = c0; c <= c1 && c < G.cols; c++) for (let r = 0; r < ROWS; r++) {
       const t = G.map[r][c], x = c * TS + ox, y = r * TS;
-      if (t === 1) { const top = r === 0 || (G.map[r - 1][c] !== 1 && G.map[r - 1][c] !== 5); ctx.fillStyle = (c + r) % 2 ? th.dirt : th.dirt2; ctx.fillRect(x, y, TS, TS); if (top) { ctx.fillStyle = th.top; ctx.fillRect(x, y, TS, 4); ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.fillRect(x, y + 4, TS, 1); } ctx.fillStyle = "rgba(0,0,0,.12)"; ctx.fillRect(x + 3 + (c * 7 + r * 3) % 9, y + 7, 2, 2); }
+      if (t === 1) { const top = r === 0 || (G.map[r - 1][c] !== 1 && G.map[r - 1][c] !== 5); ctx.fillStyle = (c + r) % 2 ? th.dirt : th.dirt2; ctx.fillRect(x, y, TS, TS); if (top) { ctx.fillStyle = th.top; ctx.fillRect(x, y, TS, 4); ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.fillRect(x, y + 4, TS, 1); } ctx.fillStyle = "rgba(0,0,0,.12)"; ctx.fillRect(x + 3 + (c * 7 + r * 3) % 9, y + 7, 2, 2);
+        if (r < ROWS - 1 && G.map[r + 1][c] === 0) { ctx.fillStyle = th.dirt2; const d = 3 + (c * 5) % 5; ctx.fillRect(x + 2, y + TS, 5, d); ctx.fillRect(x + 9, y + TS, 4, d - 2); ctx.fillStyle = "#2b8a3e"; ctx.fillRect(x + 7, y + TS, 1, 6 + (c * 3) % 6); } }   /* the underside of a floating island: roots and clumps */
+      else if (t === 11) { ctx.fillStyle = (c + r) % 2 ? "#3a2f28" : "#332922"; ctx.fillRect(x, y, TS, TS); ctx.fillStyle = "rgba(255,255,255,.06)"; ctx.fillRect(x + (c * 5 + r * 3) % 11, y + 4, 4, 2);
+        if (r < ROWS - 1 && G.map[r + 1][c] !== 11) { ctx.fillStyle = "#3a2f28"; for (let k = 0; k < 4; k++) { const h2 = 2 + ((c * 3 + k * 7) % 4); ctx.beginPath(); ctx.moveTo(x + k * 4, y + TS); ctx.lineTo(x + k * 4 + 2, y + TS + h2); ctx.lineTo(x + k * 4 + 4, y + TS); ctx.fill(); } ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(x, y + TS - 2, TS, 2); } }
+      else if (t === 10) { const ice = G.biome.ice; ctx.fillStyle = "#1b1b2f"; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(x + k * 5 + 0.5, y); ctx.lineTo(x + k * 5 + 3, y + 13); ctx.lineTo(x + k * 5 + 5.5, y); ctx.fill(); }
+        ctx.fillStyle = ice ? "#dff4ff" : G.biome.lava ? "#ffa94d" : "#ced4da"; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(x + k * 5 + 1.5, y); ctx.lineTo(x + k * 5 + 3, y + 10); ctx.lineTo(x + k * 5 + 4.5, y); ctx.fill(); } }
       else if (t === 2) { ctx.fillStyle = th.block; ctx.fillRect(x, y, TS, TS); ctx.fillStyle = "rgba(255,255,255,.25)"; ctx.fillRect(x, y, TS, 2); ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.fillRect(x, y + TS - 2, TS, 2); ctx.fillRect(x + 7, y + 2, 2, TS - 4); }
       else if (t === 5) { ctx.fillStyle = (c + r) % 2 ? th.dirt : th.dirt2; ctx.fillRect(x, y, TS, TS); ctx.fillStyle = th.top; ctx.fillRect(x, y, TS, 2); ctx.fillStyle = "#1b1b2f"; ctx.fillRect(x + 1, y + 1, TS - 2, 6); ctx.fillStyle = "#ff6b6b"; ctx.fillRect(x + 2, y + 2, TS - 4, 4); ctx.fillStyle = "#ced4da"; for (let k = 0; k < 3; k++) ctx.fillRect(x + 3 + k * 4, y + 6, 2, 4); }
       else if (t === 6) { const key = c + "," + r; if (!(G.broken && G.broken[key])) { const sh = G.crumbT && G.crumbT[key] > 8 ? Math.round((Math.random() - .5) * 2) : 0; ctx.fillStyle = "#1b1b2f"; ctx.fillRect(x + sh, y, TS, 7); ctx.fillStyle = "#b08050"; ctx.fillRect(x + 1 + sh, y + 1, TS - 2, 5); ctx.fillStyle = "#7a5230"; ctx.fillRect(x + 5 + sh, y + 1, 1, 5); ctx.fillRect(x + 10 + sh, y + 3, 1, 3); ctx.fillStyle = "#5a3a22"; ctx.fillRect(x + 3, y + 7, 2, 5); ctx.fillRect(x + 11, y + 7, 2, 5); } }
@@ -951,6 +1057,13 @@ const PF = (() => {
         if (!e.st) { ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.fillRect(x - 1, 0, 2, y); }
         continue; }
       if (e.t === "boulder") { ctx.save(); ctx.translate(x + 7, y + 7); ctx.rotate(e.spin || 0); ctx.fillStyle = "#1b1b2f"; ctx.beginPath(); ctx.arc(0, 0, 8, 0, 7); ctx.fill(); ctx.fillStyle = "#a07a5a"; ctx.beginPath(); ctx.arc(0, 0, 7, 0, 7); ctx.fill(); ctx.fillStyle = "#7a5a3e"; ctx.fillRect(-4, -2, 3, 3); ctx.fillRect(1, 2, 3, 2); ctx.fillRect(2, -5, 2, 2); ctx.restore(); continue; }
+      if (e.t === "crusher") { const sh = e.warn ? Math.round((Math.random() - .5) * 2) : 0, top = e.y0 - 2;
+        ctx.fillStyle = "#1b1b2f"; ctx.fillRect(x + 12 + sh, top, 8, y - top + 1); ctx.fillStyle = "#868e96"; ctx.fillRect(x + 13 + sh, top, 6, y - top);
+        ctx.fillStyle = "#1b1b2f"; ctx.fillRect(x - 1 + sh, y - 1, 2 * TS + 2, 16); ctx.fillStyle = "#5c5f66"; ctx.fillRect(x + sh, y, 2 * TS, 14);
+        ctx.fillStyle = "#ffd43b"; for (let k = 0; k < 4; k++) ctx.fillRect(x + 2 + k * 8 + sh, y + 9, 4, 4); ctx.fillStyle = "#1b1b2f"; for (let k = 0; k < 4; k++) ctx.fillRect(x + 6 + k * 8 + sh, y + 9, 4, 4);
+        ctx.fillStyle = e.warn && S.t % 8 < 4 ? "#ff6b6b" : "#adb5bd"; ctx.fillRect(x + 6 + sh, y + 3, 4, 3); ctx.fillRect(x + 22 + sh, y + 3, 4, 3);
+        if (e.warn && S.t % 6 < 3) { ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.fillRect(x + 4, e.y1 + 12, 24, 2); }
+        continue; }
       if (e.t === "lantern") { ctx.fillStyle = "#1b1b2f"; ctx.fillRect(x - 1, y - 12, 2, 12); ctx.fillRect(x - 4, y, 8, 9); ctx.fillStyle = S.t % 20 < 10 ? "#ffd43b" : "#ffe066"; ctx.fillRect(x - 3, y + 1, 6, 7); continue; }
       if (e.t === "mover") { const w2 = e.wd; ctx.fillStyle = "#1b1b2f"; ctx.fillRect(x - 1, y - 1, w2 + 2, 9); ctx.fillStyle = th.block; ctx.fillRect(x, y, w2, 7); ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.fillRect(x, y, w2, 2); ctx.fillStyle = "#ffd43b"; for (let k = 4; k < w2 - 4; k += 8) ctx.fillRect(x + k, y + 3, 4, 2); continue; }
       if (e.t === "coin") { const w = 2 + Math.abs(Math.round(3 * Math.sin(S.t / 8 + e.i))); ctx.fillStyle = "#ffd43b"; ctx.fillRect(x + 4 - w, y, w * 2, 8); ctx.fillStyle = "#e67700"; ctx.fillRect(x + 4 - w, y + 7, w * 2, 1); }
@@ -1029,7 +1142,7 @@ const PF = (() => {
     toArena: () => { if (!S) return false; const a = S.ents.find(e => e.t === "arena"); if (!a) return false; S.P.x = a.x + 4 * TS; S.P.y = a.y - PH.h; S.P.vx = S.P.vy = 0; return true; },
     boss: () => S && S.boss && { hp: S.boss.hp, max: S.boss.max, phase: S.boss.phase, state: S.boss.state, core: S.boss.core, ball: S.boss.ball, x: S.boss.x, name: S.boss.info.name, waves: S.waves.length, orbs: S.orbs.length },
     /* the new platform pieces */
-    pieces: () => S && { movers: S.ents.filter(e => e.t === "mover").map(e => ({ x: e.x, y: e.y, wd: e.wd })), springs: (() => { const o = []; for (let r = 0; r < ROWS; r++) for (let c = 0; c < S.G.cols; c++) if (S.G.map[r][c] === 5) o.push([c, r]); return o; })(), crumbles: (() => { const o = []; for (let r = 0; r < ROWS; r++) for (let c = 0; c < S.G.cols; c++) if (S.G.map[r][c] === 6) o.push([c, r, !!(S.G.broken && S.G.broken[c + "," + r])]); return o; })() },
+    pieces: () => S && { movers: S.ents.filter(e => e.t === "mover").map(e => ({ x: e.x, y: e.y, wd: e.wd, vert: !!e.vert })), crushers: S.ents.filter(e => e.t === "crusher").map(e => ({ x: e.x, y0: e.y0, y1: e.y1 })), springs: (() => { const o = []; for (let r = 0; r < ROWS; r++) for (let c = 0; c < S.G.cols; c++) if (S.G.map[r][c] === 5) o.push([c, r]); return o; })(), crumbles: (() => { const o = []; for (let r = 0; r < ROWS; r++) for (let c = 0; c < S.G.cols; c++) if (S.G.map[r][c] === 6) o.push([c, r, !!(S.G.broken && S.G.broken[c + "," + r])]); return o; })() },
     place: (x, y) => { if (!S) return; S.P.x = x; S.P.y = y; S.P.vx = S.P.vy = 0; S.P.onMover = null; },
     bossDo: st => { if (S && S.boss) { S.boss.state = st; S.boss.st = 0; } },
     bossHp: n => { if (S && S.boss) S.boss.hp = n; },

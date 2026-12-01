@@ -322,7 +322,7 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
   const st0 = await p.evaluate(() => __rr.PF.hook.state());
   if (!st0 || st0.hearts !== kit.hearts || st0.ammo !== kit.ammo || st0.rounds !== kit.rounds) bad("the level should start with the kit from the briefing");
   /* a moving platform carries the hero; a crumbling block falls if you stand on it; a spring bounces higher than a jump */
-  { const pc = await p.evaluate(() => __rr.PF.hook.pieces()), m = pc.movers[0];
+  { const pc = await p.evaluate(() => __rr.PF.hook.pieces()), m = pc.movers.find(m => !m.vert);
     await p.evaluate(m => __rr.PF.hook.place(m.x + 16, m.y - 20), m); await p.waitForTimeout(300);
     const a0 = await p.evaluate(() => __rr.PF.hook.state()); await p.waitForTimeout(500); const a1 = await p.evaluate(() => __rr.PF.hook.state());
     if (Math.abs(a1.x - a0.x) < 10 || Math.abs(a1.y - (m.y - 14)) > 2) bad(`standing on a moving platform should carry the hero (${a0.x} → ${a1.x}, y ${a1.y})`);
@@ -335,7 +335,7 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
       return { jump: top(48, true), spring: (() => { const b = { x: 10 * 16 + 3, y: 12 * 16 - 40, vx: 0, vy: 1, ground: false }; let min = 999, max = 0; for (let f = 0; f < 90; f++) { __rr.PF.step(G, b, { dir: 0, jump: false, jumpPressed: false }); min = Math.min(min, b.y); } return 12 * 16 - 14 - min; })() }; });
     if (!(hts.spring > hts.jump + 40)) bad(`a spring pad should bounce far higher than a normal jump (jump ${Math.round(hts.jump)} px, spring ${Math.round(hts.spring)} px)`); }
   /* real keys move the hero */
-  await p.keyboard.down("ArrowRight"); await p.waitForTimeout(500); await p.keyboard.up("ArrowRight");
+  await p.keyboard.down("ArrowRight"); await p.waitForTimeout(500); await p.keyboard.up("ArrowRight"); await p.waitForTimeout(500);   /* let the hero land (a stage may start with a step down) */
   const st1 = await p.evaluate(() => __rr.PF.hook.state()); if (!(st1.x > st0.x + 20)) bad("the right arrow should move the hero");
   await p.keyboard.press("Space"); await p.waitForTimeout(120); const st2 = await p.evaluate(() => __rr.PF.hook.state()); if (!(st2.y < st1.y - 4)) bad("space should jump");
   /* the nest and the scope */
@@ -658,6 +658,37 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
   { const lay = await p.evaluate(() => { const __stages = __rr.LEVELS.flatMap(L => (L.boss ? [0] : [0, 1, 2]).map(st => Object.assign({ id: `${L.id}#${st + 1}` }, __rr.levelFor(L, st)))); const out = {}; for (const w of [1, 2, 3, 4]) { let high = 0, movers = 0, fliers = 0; for (const L of __stages.filter(L => L.world === w && !L.boss)) { const G = __rr.PF.gen(L);
         for (const e of G.ents) { if (e.t === "mover") { movers++; const c = Math.floor(e.x0 / 16) - 1; let row = 0; while (row < 17 && G.map[row][c] !== 1) row++; if (e.y / 16 < row - 0.5) high++; } if (e.t === "drone" || e.t === "swooper") fliers++; } } out[w] = { high, movers, fliers }; } return out; });
     for (const w of [2, 3, 4]) { if (!(lay[w].high >= 12)) bad(`world ${w} should have moving platforms up above the ground (${JSON.stringify(lay[w])})`); if (!(lay[w].fliers > lay[1].fliers)) bad(`world ${w} should have more flying enemies than world 1 (${JSON.stringify(lay)})`); } }
+  /* terrain zones (David, Nov 2026: the platforming "seems always the same terrain to navigate"): every stage has two or three different
+     stretches of caves, cliff climbs and sky islands, in its own order; a lift carries the hero up; a stalactite hurts a full jump but not a small one;
+     a crusher squashes whoever waits under it */
+  { const z = await p.evaluate(() => { const st = __rr.LEVELS.flatMap(L => (L.boss ? [0] : [0, 1, 2]).map(s => Object.assign({ id: `${L.id}#${s + 1}` }, __rr.levelFor(L, s))));
+      const out = { few: [], per: {}, orders: new Set(), lifts: [], crush: [], opens: new Set(), lv: {} };
+      for (const L of st.filter(L => !L.boss)) { const G = __rr.PF.gen(L), k = G.zones; if (k.length < (L.world <= 2 ? 2 : 3) || new Set(k).size !== k.length) out.few.push(L.id);
+        out.per[L.world] = out.per[L.world] || {}; for (const x of k) out.per[L.world][x] = (out.per[L.world][x] || 0) + 1; out.orders.add(k.join());
+        if (G.ents.some(e => e.t === "mover" && e.vert) && !out.lifts.length) out.lifts.push(L.id); if (G.ents.some(e => e.t === "crusher") && !out.crush.length) out.crush.push(L.id);
+        const o = G.map.map(r => r.slice(0, 24).join("")).join("|"); out.opens.add(o); const lv = L.id.split("#")[0]; (out.lv[lv] = out.lv[lv] || new Set()).add(o); }
+      return { few: out.few, per: out.per, orders: out.orders.size, lift: out.lifts[0], crush: out.crush[0], opens: out.opens.size, n: st.filter(L => !L.boss).length, same: Object.keys(out.lv).filter(k => out.lv[k].size < 3) }; });
+    if (z.few.length) bad(`stages without two (three from world 3) different terrain zones: ${z.few.slice(0, 6).join(", ")}`);
+    for (const w of [1, 2, 3, 4]) for (const k of ["cave", "climb", "sky"]) if (!((z.per[w] || {})[k] >= 3)) bad(`world ${w} should have plenty of ${k} zones (${JSON.stringify(z.per[w])})`);
+    if (z.orders < 12) bad(`the stages should mix their zones in many different orders (${z.orders})`);
+    if (z.opens < z.n - 4 || z.same.length) bad(`stages should start on different ground (${z.opens} different of ${z.n}; the same within ${z.same.join(", ")})`);
+    if (!z.lift || !z.crush) bad(`some stages should have a lift and some a crusher (${z.lift}, ${z.crush})`);
+    const hd = await p.evaluate(() => { const map = [...Array(17)].map(() => Array(20).fill(0)); for (let c = 0; c < 20; c++) { map[12][c] = 1; for (let r = 0; r <= 6; r++) map[r][c] = 11; map[7][c] = 10; }
+      const G = { map, cols: 20 }, run = hold => { const b = { x: 80, y: 12 * 16 - 14, vx: 0, vy: 0, ground: true }; let hit = false; for (let f = 0; f < 60; f++) { __rr.PF.step(G, b, { dir: 0, jump: f < hold, jumpPressed: f === 0 }); hit = hit || b.onSpike; } return hit; };
+      return { full: run(30), small: run(3), roof: (() => { const b = { x: 80, y: 9 * 16, vx: 0, vy: -6, ground: false }; for (let f = 0; f < 10; f++) __rr.PF.step(Object.assign({}, G, { map: map.map((r, i) => i === 7 ? r.map(() => 0) : r) }), b, { dir: 0, jump: true, jumpPressed: false }); return b.y >= 7 * 16; })() }; });
+    if (!hd.full || hd.small || !hd.roof) bad(`stalactites should hurt a full jump but not a small hop, and a cave roof should stop a jump (${JSON.stringify(hd)})`);
+    const pz = await open({ width: 1280, height: 800 }); const H = (f, a) => pz.evaluate(f, a);
+    const play = async id => { const [lv, s] = id.split("#"); await H(([lv, s]) => __rr.startBrief(lv, s - 1), [lv, +s]); for (let i = 0; i < 4; i++) { await H(() => { const B = __rr.B(); __rr.answer(B.qs[B.i].answer); }); await pz.click("#btn-next"); } await pz.click("#btn-play"); await pz.waitForTimeout(300); };
+    await play(z.lift);
+    const lf = await H(() => __rr.PF.hook.pieces().movers.find(m => m.vert)); await H(m => __rr.PF.hook.place(m.x + 16, m.y - 16), lf); await pz.waitForTimeout(1600);
+    const ly = await H(() => __rr.PF.hook.state().y); if (!(ly < lf.y - 14 - 30)) bad(`a lift should carry the hero up (${lf.y - 14} → ${Math.round(ly)})`);
+    if (shots) await pz.locator("#cv").screenshot({ path: path.join(shots, "rr-lift.png") });
+    await H(() => __rr.PF.stop()); await play(z.crush);
+    const cr = await H(() => __rr.PF.hook.pieces().crushers[0]); const h0 = await H(() => { const s = __rr.PF.hook.state(); return s.hearts + s.shield; });
+    for (let k = 0; k < 40; k++) { await H(c => __rr.PF.hook.place(c.x + 10, c.y1 + 14 - 14 + 0), cr); await pz.waitForTimeout(100); }
+    const h1 = await H(() => { const s = __rr.PF.hook.state(); return s.hearts + s.shield; }); if (!(h1 < h0)) bad(`waiting under a crusher should cost a heart (${h0} → ${h1})`);
+    if (shots) await pz.locator("#cv").screenshot({ path: path.join(shots, "rr-cave.png") });
+    await H(() => __rr.PF.stop()); await pz.close(); }
   { const pa = await open({ width: 1280, height: 800 }); const H = (f, a) => pa.evaluate(f, a); const W = ms => pa.waitForTimeout(ms);
     await H(() => { window.__noAir = false; __rr.startBrief("1-L2", 0); }); for (let i = 0; i < 4; i++) { await H(() => { const B = __rr.B(); __rr.answer(B.qs[B.i].answer); }); await pa.click("#btn-next"); } await pa.click("#btn-play"); await W(300);
     if ((await H(() => __rr.PF.hook.airTimer())) !== undefined) bad("world 1 should have no air raids");
