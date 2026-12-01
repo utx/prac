@@ -1056,7 +1056,7 @@ const PF = (() => {
     for (const [w, y] of words) { const wd = w.length * (5 * B + B) - B; w.split("").forEach((c, i) => T.letters.push({ c, x: Math.round((VW - wd) / 2) + i * (6 * B), y, at: 20 + k++ * 9 })); }
     T.B = B;
     let last = performance.now(), acc = 0;
-    const loop = now => { acc += Math.min(100, now - last); last = now; while (acc >= 1000 / 60) { titleTick(); acc -= 1000 / 60; } if (!T) return; titleDraw(); T.raf = requestAnimationFrame(loop); };
+    const loop = now => { acc += Math.min(100, now - last); last = now; while (acc >= 1000 / 60 && T) { titleTick(); acc -= 1000 / 60; } if (!T) return; titleDraw(); T.raf = requestAnimationFrame(loop); };   /* starting the game can close the title in the middle of a frame */
     T.raf = requestAnimationFrame(loop);
   }
   function titleStop() { if (T) cancelAnimationFrame(T.raf); T = null; }
