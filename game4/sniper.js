@@ -134,9 +134,10 @@
     ss.card = null; for (const k in KEYS) KEYS[k] = false;
     const show = !window.__noIntro;
     S.scope = { nest: n, x: 240, y: 150, cd: 0, duck: false, flash: 0, fx: 0, fy: 0, supply: 0, kick: 0, wipe: 0,
-      wheel: show && !n.spun ? { t: 0, spun: false, at: 0, idx: -1, done: false } : null, intro: null };
+      wheel: show && !n.spun ? { t: 0, spun: false, at: 0, idx: -1, done: false } : null, intro: null, splash: null };
     if (S.scope.wheel) cardOut("wheel", wheelData(S.scope));
     else if (show && !n.briefed) { n.briefed = true; S.scope.intro = { t: 0 }; cardOut("gear", gearInfo(S.scope)); }
+    else if (show || window.__splash) startSplash(S.scope, !!n.entered);
     n.spun = n.spun || !S.scope.wheel && !show;
     S.msgs = []; S.pip = null;
     const left = foesLeft(ss);
@@ -156,15 +157,47 @@
       if (!W.done) { if (e < 140 && e % Math.max(3, Math.floor(e / 9)) === 0) beep(1000 - e * 3, .02, "square", .03);
         if (e >= 150) { W.done = true; givePrize(ss, WHEEL[W.idx].k); cardOut("wheel", wheelData(sc, { spin: true, idx: W.idx, done: true, prize: WHEEL[W.idx] })); beep(784, .1, "triangle"); beep(1175, .2, "triangle"); burst(240, 140, "#ffd43b", 20); } return true; }
       if (go && e > 165) { sc.wheel = null; sc.nest.spun = true; for (const k in KEYS) KEYS[k] = false;
-        if (!sc.nest.briefed) { sc.nest.briefed = true; sc.intro = { t: 0 }; cardOut("gear", gearInfo(sc)); } else cardOut(null);
+        if (!sc.nest.briefed) { sc.nest.briefed = true; sc.intro = { t: 0 }; cardOut("gear", gearInfo(sc)); } else { cardOut(null); startSplash(sc, true); }
         say(`${WHEEL[W.idx].name}! ${WHEEL[W.idx].k === "bazooka" ? "Point it at a vehicle and fire." : "Nice spin."}`, 2); }
       return true;
     }
-    if (sc.intro) { sc.intro.t++; if (go && sc.intro.t > 12) { sc.intro = null; cardOut(null); for (const k in KEYS) KEYS[k] = false; beep(660, .08, "triangle"); } return true; }
+    if (sc.intro) { sc.intro.t++; if (go && sc.intro.t > 12) { sc.intro = null; cardOut(null); for (const k in KEYS) KEYS[k] = false; beep(660, .08, "triangle"); startSplash(sc, false); } return true; }
+    if (sc.splash) { const P = sc.splash; P.t++; if (P.t > 14 && P.t <= 14 + 8 * P.foes.length && (P.t - 14) % 8 === 0) beep(300 + 40 * ((P.t - 14) / 8), .05, "square", .04);
+      if (P.t === 24 + 8 * P.foes.length) { beep(523, .1, "triangle"); beep(784, .16, "triangle"); }
+      if (P.t >= 200 || (go && P.t > 30)) { sc.splash = null; for (const k in KEYS) KEYS[k] = false; beep(880, .06, "triangle"); } return true; }
     if (ss.card) { ss.card.t++; if (go && ss.card.t > 20) { closeCard(); for (const k in KEYS) KEYS[k] = false; } return true; }
     return false;
   }
-  const cardUp = sc => !!(sc && (sc.wheel || sc.intro || sc.nest.sentries.card));
+  const cardUp = sc => !!(sc && (sc.wheel || sc.intro || sc.splash || sc.nest.sentries.card));
+  /* the start of every round (David, Nov 2026): a splash that says how many enemies there are, and that every one must be knocked out */
+  function startSplash(sc, again) {
+    const ss = sc.nest.sentries, up = ss.list.filter(q => q.alive), come = ss.queue.map(a => a.kind).concat(ss.trans ? ss.trans.drops.map(d => d.kind || "rifle") : []);
+    sc.splash = { t: 0, again, up: up.length, coming: come.length, foes: up.map(q => [q.kind, true]).concat(come.map(k => [k || "rifle", false])) };
+    beep(196, .15, "sawtooth", .05);
+  }
+  function drawSplash(ctx, sc) {
+    const P = sc.splash, n = P.foes.length, t = P.t, ease = x => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
+    const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, "rgba(40,6,10,.92)"); g.addColorStop(1, "rgba(8,6,24,.94)"); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+    ctx.save(); ctx.globalAlpha = 0.12; ctx.fillStyle = "#ff6b6b"; for (let i = 0; i < 12; i++) { ctx.save(); ctx.translate(VW / 2, 120); ctx.rotate(i * Math.PI / 6 + t / 90); ctx.fillRect(0, -6, 400, 12); ctx.restore(); } ctx.restore();
+    const s1 = ease(t / 12), big = 1 + 1.5 * (1 - s1);
+    ctx.save(); ctx.globalAlpha = s1; txt(ctx, P.again ? "BACK ON THE RIDGE" : "SNIPER ROUND", VW / 2, 40, 12, "#ffd43b"); ctx.restore();
+    const shown = Math.min(n, Math.max(0, Math.floor((t - 14) / 8) + 1)), num = t < 14 ? 0 : shown;
+    ctx.save(); ctx.translate(VW / 2, 86); ctx.scale(big, big); ctx.rotate(-0.04);
+    ctx.font = `900 italic 44px Impact, "Arial Black", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round"; ctx.lineWidth = 7; ctx.strokeStyle = K;
+    const word = `${num} ENEM${num === 1 ? "Y" : "IES"}`; ctx.strokeText(word, 0, 0); ctx.fillStyle = "#ff6b6b"; ctx.fillText(word, 0, 0); ctx.fillStyle = "#ffe3e3"; ctx.save(); ctx.beginPath(); ctx.rect(-300, -40, 600, 30); ctx.clip(); ctx.fillText(word, 0, 0); ctx.restore();
+    ctx.textBaseline = "alphabetic"; ctx.restore();
+    /* one figure for each enemy: red ones on the ridge now, grey ones still coming */
+    const gap = Math.min(40, 400 / Math.max(1, n)), x0 = VW / 2 - gap * (n - 1) / 2;
+    P.foes.forEach(([kind, on], i) => { const at = 14 + 8 * i; if (t < at) return; const p = ease((t - at) / 8), x = x0 + i * gap, y = 122 - 16 * (1 - p) + (t > at + 8 ? Math.sin((t + i * 9) / 10) * 1.5 : 0);
+      ctx.save(); ctx.globalAlpha = p; ctx.fillStyle = on ? "rgba(255,59,59,.35)" : "rgba(173,181,189,.25)"; ctx.beginPath(); ctx.ellipse(x, y + 33, 14, 4, 0, 0, 7); ctx.fill();
+      ctx.translate(x, y); if (!on) ctx.globalAlpha = 0.55 * p; drawFigure(ctx, kind, kind === "jet" ? "fly" : "stand"); ctx.restore(); });
+    const r2 = ease((t - 18 - 8 * n) / 10);
+    if (r2 > 0) { ctx.save(); ctx.globalAlpha = r2;
+      txt(ctx, `${P.up} on the ridge${P.coming ? `  ·  ${P.coming} more coming in` : ""}`, VW / 2, 178, 10, "#e9ecef");
+      const pulse = 1 + 0.05 * Math.sin(t / 6); ctx.translate(VW / 2, 206); ctx.scale(pulse, pulse); ctx.fillStyle = "#ffd43b"; ctx.strokeStyle = K; ctx.lineWidth = 3; ctx.beginPath(); ctx.rect(-170, -15, 340, 26); ctx.fill(); ctx.stroke();
+      txt(ctx, n === 1 ? "KNOCK HIM OUT TO WIN THE ROUND!" : `KNOCK OUT ALL ${n} TO WIN THE ROUND!`, 0, 3, 12, "#c92a2a"); ctx.restore();
+      ctx.save(); ctx.globalAlpha = r2 * (0.6 + 0.4 * Math.sin(t / 8)); txt(ctx, "SPACE: GO!", VW / 2, 244, 10, "#fff"); ctx.restore(); }
+  }
 
   /* ---------- Pip the parrot, the spotter (our own character) ---------- */
   function say(t, prio = 1) { if (!S || prio < 2) return; const p = S.pip; if (p && p.t < 150 && p.prio > prio) return; S.pip = { text: t, t: 0, prio }; }
@@ -1015,6 +1048,7 @@
     /* the rifle's own bits at the bottom: casings and smoke fly out of the frame */
     drawSplats(ctx); drawHealth(ctx); if (!cardUp(sc)) drawPipBox(ctx);
     if (sc.lost) { ctx.fillStyle = "rgba(120,0,0,.55)"; ctx.fillRect(0, 0, VW, VH); txt(ctx, "ROUND LOST", VW / 2, VH / 2 - 6, 30, "#ffffff"); txt(ctx, "The enemies got you down to zero hearts", VW / 2, VH / 2 + 18, 10, "#ffc9c9"); }
+    if (sc.splash) return drawSplash(ctx, sc);
     if (cardUp(sc)) return dimOnly(ctx, (sc.wheel || sc.intro || ss.card).t || 20, 10);
     scopeHud(ctx, ss);
   }
@@ -1206,6 +1240,7 @@
       S.scope.x = tx - a * Math.sin((S.t + 1) / 23); S.scope.y = ty - a * 0.8 * Math.sin((S.t + 1) / 31 + 1); S.scope.cd = 0; return true; },
     aimPoint: (x, y) => { if (!S || !S.scope) return; const a = S.kit.steady ? 2.5 : 5.5; S.stop = 0; S.scope.x = x - a * Math.sin((S.t + 1) / 23); S.scope.y = y - a * 0.8 * Math.sin((S.t + 1) / 31 + 1); S.scope.cd = 0; },
     intro: () => !!(S && S.scope && S.scope.intro),
+    splash: () => S && S.scope && S.scope.splash && { n: S.scope.splash.foes.length, up: S.scope.splash.up, coming: S.scope.splash.coming, left: foesLeft(S.scope.nest.sentries) },
     wheel: () => S && S.scope && S.scope.wheel && { spun: S.scope.wheel.spun, done: S.scope.wheel.done, idx: S.scope.wheel.idx, prize: S.scope.wheel.idx >= 0 ? WHEEL[S.scope.wheel.idx].k : null },
     givePrize: k => { const ss = curSS(); if (ss) givePrize(ss, k); },
     gear: () => S && { rockets: S.rockets, boomRounds: S.boomRounds, rounds: S.rounds, hearts: S.hearts, shield: S.shield, thermal: !!(curSS() && curSS().thermal), x2: !!(curSS() && curSS().x2) },

@@ -529,7 +529,11 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
     { const t = await pv.textContent("#ov"); for (const w of ["Win the round", "Lose the round", "Who's on the ridge", "Your gear", "Bazooka"]) if (!t.includes(w)) bad(`the gear card should show "${w}"`); }
     if (shots) await pv.screenshot({ path: path.join(shots, "rr-gear.png") });
     await pv.keyboard.press("KeyJ"); await pv.waitForTimeout(100); if (!(await pv.evaluate(() => __rr.PF.hook.intro()))) bad("only SPACE should close the gear card");
-    await pv.keyboard.press("Space"); await pv.waitForTimeout(150); if (await pv.evaluate(() => __rr.PF.hook.intro())) bad("SPACE should close the gear card and start the round");
+    await pv.keyboard.press("Space"); await pv.waitForTimeout(150); if (await pv.evaluate(() => __rr.PF.hook.intro())) bad("SPACE should close the gear card");
+    /* then the splash (David, Nov 2026): how many enemies there are, all of which must be knocked out */
+    { const sp = await pv.evaluate(() => __rr.PF.hook.splash()); if (!sp || sp.n !== sp.left || sp.n !== sp.up + sp.coming || sp.n < 2) bad(`the round should start with a splash showing how many enemies there are (${JSON.stringify(sp)})`);
+      await pv.waitForTimeout(1500); if (shots) await pv.locator("#cv").screenshot({ path: path.join(shots, "rr-splash.png") });
+      await pv.keyboard.press("Space"); await pv.waitForTimeout(150); if (await pv.evaluate(() => __rr.PF.hook.splash())) bad("SPACE should close the enemies splash and start the round"); }
     if (!(await pv.evaluate(() => __rr.PF.hook.pip()))) bad("Pip the spotter should say something when the round starts");
     { const y0 = await pv.evaluate(() => __rr.PF.hook.state().sy); await pv.waitForTimeout(600); const y1 = await pv.evaluate(() => __rr.PF.hook.state().sy);
       if (Math.abs(y1 - y0) > 1) bad(`the crosshair should stay still when no key is held (it drifted ${y0} → ${y1})`);
