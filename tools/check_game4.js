@@ -249,7 +249,7 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
   const browser = await chromium.launch();
   const url = "file://" + PAGE;
   const errs = [];
-  const open = async (vp, q = "", splash = false) => { const p = await browser.newPage({ viewport: vp }); if (!splash) await p.addInitScript(() => { window.__noSplash = true; window.__noIntro = true; window.__noVeh = true; window.__noCritter = true; window.__noAir = true; window.__noBox = true; }); p.on("pageerror", e => errs.push(e.message)); p.on("console", m => { if (m.type() === "error" && !/ERR_FAILED|fonts\.g/.test(m.text())) errs.push(m.text()); }); await p.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort()); await p.goto(url + q); return p; };
+  const open = async (vp, q = "", splash = false) => { const p = await browser.newPage({ viewport: vp }); if (!splash) await p.addInitScript(() => { window.__noSplash = true; window.__noIntro = true; window.__noVeh = true; window.__noCritter = true; window.__noAir = true; window.__noBox = true; window.__noChance = true; }); p.on("pageerror", e => errs.push(e.message)); p.on("console", m => { if (m.type() === "error" && !/ERR_FAILED|fonts\.g/.test(m.text())) errs.push(m.text()); }); await p.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort()); await p.goto(url + q); return p; };
   /* the title screen: it animates, a key press flashes into the map */
   { const ps = await open({ width: 1280, height: 800 }, "", true);
     if (!(await ps.isVisible("#splash"))) bad("the game should open on its title screen");
@@ -543,6 +543,17 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
     await H(() => { __rr.PF.hook.aimPoint(240, 120); __rr.PF.hook.fire(); }); await W(150);
     if (!(await H(() => __rr.PF.hook.fx())).includes("missile") || (await H(() => __rr.PF.hook.state().rounds)) !== t0[2]) bad("in the tank, every shot should be a free missile");
     if (shots) await pb.locator("#cv").screenshot({ path: path.join(shots, "rr-tank.png") });
+    /* out of hearts: a LAST CHANCE question first (David, Nov 2026); right = 3 hearts and back in, wrong = the round is lost */
+    await H(() => { window.__noChance = false; __rr.PF.hook.lose(); }); await W(250);
+    if (!(await pb.isVisible("#chest")) || !/LAST CHANCE/.test(await pb.textContent("#chest .chesthead"))) bad("running out of hearts at a nest should first ask a last-chance question");
+    if (shots) await pb.screenshot({ path: path.join(shots, "rr-lastchance.png") });
+    await H(() => __rr.chestAnswer(__rr.chest().answer)); await W(150); await pb.click("#ch-back"); await W(200);
+    { const st = await H(() => __rr.PF.hook.state()); if (st.hearts !== 3 || !st.scope || (await H(() => __rr.PF.hook.paused()))) bad(`a right last-chance answer should give 3 hearts and carry on with the round (${JSON.stringify([st.hearts, st.scope])})`); }
+    const rt0 = await H(() => __rr.PF.hook.nests()[0].retries || 0);
+    await H(() => __rr.PF.hook.lose()); await W(250); await H(() => __rr.chestAnswer(__rr.chest().answer === 0 ? 1 : 0)); await W(150); await pb.click("#ch-back");
+    for (let k = 0; k < 30 && (await H(() => __rr.PF.hook.nests()[0].retries || 0)) === rt0; k++) await W(100);
+    if ((await H(() => __rr.PF.hook.nests()[0].retries || 0)) !== rt0 + 1) bad("a wrong last-chance answer should lose the round (and restart it from the nest)");
+    await H(() => { window.__noChance = true; __rr.PF.hook.ease(0); });
     /* losing a round makes the next ones quietly easier */
     await H(() => __rr.PF.hook.ease(0)); await H(() => { __rr.PF.hook.exitScope(); });
     const n2 = await H(() => __rr.PF.hook.nests()[1]); await H(n => __rr.PF.hook.teleport(Math.floor(n.x / 16)), n2); await W(150); await pb.keyboard.down("ArrowDown"); await W(300); await pb.keyboard.up("ArrowDown");

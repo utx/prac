@@ -2818,7 +2818,7 @@ const PF = (() => {
     if (S.P.inv > 0 || S.invincible) return;
     if (S.shield) { S.shield = 0; S.P.inv = 90; msg("Shield saved you!", 80, "#9fe7ff"); beep(600, .1, "triangle"); return; }
     S.hearts--; S.lost++; S.P.inv = S.scope ? 30 : 100; if (S.streak) msg("Bullet streak lost", 50, "#ffb3b3"); S.streak = 0; beep(140, .15); msg(why, 70, "#ffb3b3");
-    if (S.hearts <= 0) { if (S.scope && !S.scope.nest.boss) { nestLost(); return; } if (S.scope) S.scope.lost = true; end(false); }   /* at a nest: back to the start of that round, not the stage */
+    if (S.hearts <= 0) { if (S.scope && !S.scope.nest.boss) { lastChance(); return; } if (S.scope) S.scope.lost = true; end(false); }   /* at a nest: back to the start of that round, not the stage */
   }
   function end(win) {
     if (S.over) return; S.over = true;
@@ -3399,6 +3399,20 @@ const PF = (() => {
   /* ---------- the round, every frame ---------- */
   /* losing all your hearts at a nest (David, Nov 2026: "when I fail a sniper … I want to restart from the sniper nest (but not get points)"):
      ROUND LOST, then the same round again from the nest, with hearts back and enough rounds, but it earns no points */
+  /* out of hearts at a nest (David, Nov 2026: "rather than just losing the round it asks you a question and you can gain three hearts back"):
+     a LAST CHANCE question; right = 3 hearts and straight back into the round, wrong = the round is lost (then retried from the nest) */
+  function lastChance() {
+    const sc = S.scope; if (sc.lost || sc.chance) return;
+    if (!S.opts.onChest || window.__noChance) return nestLost();
+    sc.chance = true; S.incoming = []; S.paused = true; S.shake = 10; for (const k in KEYS) KEYS[k] = false;
+    beep(140, .25, "sawtooth", .06); say("Down to zero! Answer this one right and you're back in!", 4);
+    const api = {
+      open: () => { if (!S) return null; S.hearts = 3; S.P.inv = 90; S.incoming = []; return { key: "med", name: "Back in the fight", icon: "❤", what: "3 hearts back", before: 0, after: 3 }; },
+      lock: () => {},
+      resume: () => { if (!S || !S.scope) return; S.paused = false; sc.chance = false; for (const k in KEYS) KEYS[k] = false;
+        if (S.hearts <= 0) nestLost(); else { msg("BACK IN THE FIGHT: 3 HEARTS!", 100, "#9be15d"); S.hfx.push({ k: "pop", x: VW / 2, y: 110, text: "BACK IN!", sub: "3 hearts", c: "#8ce99a", t: 0 }); } } };
+    S.opts.onChest({ world: S.G.world, pick: "med", direct: true, chance: true, label: "LAST CHANCE! ANSWER RIGHT FOR 3 HEARTS", art: "hearts", back: "Back to the ridge ▶" }, api);
+  }
   function nestLost() {
     const sc = S.scope; if (sc.lost) return; sc.lost = true; sc.lostT = 0; S.incoming = []; S.shake = 10; EASE = Math.min(3, EASE + 1);
     beep(110, .4, "sawtooth", .06); setTimeout(() => beep(82, .5, "sawtooth", .06), 220); say("Down! We'll try this ridge again: no points this time.", 4);
@@ -5336,7 +5350,7 @@ function chestAnswer(i) {
   else if (ok) loot = lootHtml(CH.api.open(CH.info.pick));
   else CH.api.lock();
   $("#ch-after").classList.remove("hidden");
-  $("#ch-after").innerHTML = `<p class="verdict ${ok ? "ok" : "no"}">${ok ? (CH.wheel ? "✔ Right! Spin the wheel to see what's inside…" : "✔ Right! The crate opens…") : `✘ ${CH.info.direct ? "The box stays shut" : "The lock holds"}: the answer is ${"ABCDE"[q.answer]}.`}</p><button class="btn ${CH.wheel ? "hidden" : ""}" id="ch-back">${CH.info.back || "Back to the level ▶"}</button>`;
+  $("#ch-after").innerHTML = `<p class="verdict ${ok ? "ok" : "no"}">${ok ? (CH.wheel ? "✔ Right! Spin the wheel to see what's inside…" : CH.info.chance ? "✔ Right! You're back in the fight…" : "✔ Right! The crate opens…") : `✘ ${CH.info.chance ? "Not this time: the round is lost, but you can try the ridge again from the nest" : CH.info.direct ? "The box stays shut" : "The lock holds"}. The answer is ${"ABCDE"[q.answer]}.`}</p><button class="btn ${CH.wheel ? "hidden" : ""}" id="ch-back">${CH.info.back || "Back to the level ▶"}</button>`;
   $("#ch-loot").innerHTML = loot;
   if (CH.wheel) $("#ch-spin").onclick = chestSpin;
   const ex = $("#ch-explain"); ex.classList.remove("hidden"); ex.innerHTML = q.explain;

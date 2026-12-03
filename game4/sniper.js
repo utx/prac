@@ -569,6 +569,20 @@
   /* ---------- the round, every frame ---------- */
   /* losing all your hearts at a nest (David, Nov 2026: "when I fail a sniper … I want to restart from the sniper nest (but not get points)"):
      ROUND LOST, then the same round again from the nest, with hearts back and enough rounds, but it earns no points */
+  /* out of hearts at a nest (David, Nov 2026: "rather than just losing the round it asks you a question and you can gain three hearts back"):
+     a LAST CHANCE question; right = 3 hearts and straight back into the round, wrong = the round is lost (then retried from the nest) */
+  function lastChance() {
+    const sc = S.scope; if (sc.lost || sc.chance) return;
+    if (!S.opts.onChest || window.__noChance) return nestLost();
+    sc.chance = true; S.incoming = []; S.paused = true; S.shake = 10; for (const k in KEYS) KEYS[k] = false;
+    beep(140, .25, "sawtooth", .06); say("Down to zero! Answer this one right and you're back in!", 4);
+    const api = {
+      open: () => { if (!S) return null; S.hearts = 3; S.P.inv = 90; S.incoming = []; return { key: "med", name: "Back in the fight", icon: "❤", what: "3 hearts back", before: 0, after: 3 }; },
+      lock: () => {},
+      resume: () => { if (!S || !S.scope) return; S.paused = false; sc.chance = false; for (const k in KEYS) KEYS[k] = false;
+        if (S.hearts <= 0) nestLost(); else { msg("BACK IN THE FIGHT: 3 HEARTS!", 100, "#9be15d"); S.hfx.push({ k: "pop", x: VW / 2, y: 110, text: "BACK IN!", sub: "3 hearts", c: "#8ce99a", t: 0 }); } } };
+    S.opts.onChest({ world: S.G.world, pick: "med", direct: true, chance: true, label: "LAST CHANCE! ANSWER RIGHT FOR 3 HEARTS", art: "hearts", back: "Back to the ridge ▶" }, api);
+  }
   function nestLost() {
     const sc = S.scope; if (sc.lost) return; sc.lost = true; sc.lostT = 0; S.incoming = []; S.shake = 10; EASE = Math.min(3, EASE + 1);
     beep(110, .4, "sawtooth", .06); setTimeout(() => beep(82, .5, "sawtooth", .06), 220); say("Down! We'll try this ridge again: no points this time.", 4);

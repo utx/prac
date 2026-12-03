@@ -530,7 +530,7 @@ function chestAnswer(i) {
   else if (ok) loot = lootHtml(CH.api.open(CH.info.pick));
   else CH.api.lock();
   $("#ch-after").classList.remove("hidden");
-  $("#ch-after").innerHTML = `<p class="verdict ${ok ? "ok" : "no"}">${ok ? (CH.wheel ? "✔ Right! Spin the wheel to see what's inside…" : "✔ Right! The crate opens…") : `✘ ${CH.info.direct ? "The box stays shut" : "The lock holds"}: the answer is ${"ABCDE"[q.answer]}.`}</p><button class="btn ${CH.wheel ? "hidden" : ""}" id="ch-back">${CH.info.back || "Back to the level ▶"}</button>`;
+  $("#ch-after").innerHTML = `<p class="verdict ${ok ? "ok" : "no"}">${ok ? (CH.wheel ? "✔ Right! Spin the wheel to see what's inside…" : CH.info.chance ? "✔ Right! You're back in the fight…" : "✔ Right! The crate opens…") : `✘ ${CH.info.chance ? "Not this time: the round is lost, but you can try the ridge again from the nest" : CH.info.direct ? "The box stays shut" : "The lock holds"}. The answer is ${"ABCDE"[q.answer]}.`}</p><button class="btn ${CH.wheel ? "hidden" : ""}" id="ch-back">${CH.info.back || "Back to the level ▶"}</button>`;
   $("#ch-loot").innerHTML = loot;
   if (CH.wheel) $("#ch-spin").onclick = chestSpin;
   const ex = $("#ch-explain"); ex.classList.remove("hidden"); ex.innerHTML = q.explain;
