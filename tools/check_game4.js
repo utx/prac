@@ -469,7 +469,7 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
     const hearts0 = await p.evaluate(() => __rr.PF.hook.state().hearts);
     for (let k = 0; k < 30 && (await p.evaluate(() => __rr.PF.hook.incoming())); k++) await p.waitForTimeout(60);
     const h1 = await p.evaluate(() => __rr.PF.hook.state().hearts + __rr.PF.hook.state().shield);
-    if (h1 !== h0 - 1) bad(`a bullet that arrives while standing should cost a heart or the shield (${h0} → ${h1})`);
+    if (!(h0 - h1 === 0.25 || h0 - h1 === 1)) bad(`a bullet that arrives while standing should cost a quarter heart, or the shield (${h0} → ${h1})`);
     if ((await p.evaluate(() => __rr.PF.hook.state().hearts)) < hearts0 && !(await p.evaluate(() => __rr.PF.hook.splats()))) bad("losing a heart to a sniper should splat the screen");
     if (shots) await p.screenshot({ path: path.join(shots, "rr-ouch.png") });
     /* the other sentries are held still for this one, so only the sentry we shoot could fire */
@@ -536,6 +536,11 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
     await pb.keyboard.down("KeyJ"); await W(700); await pb.keyboard.up("KeyJ");
     const m1 = await H(() => [__rr.PF.hook.mg(), __rr.PF.hook.state().rounds]);
     if (!(m0[0] - m1[0] >= 5) || m1[1] !== m0[1]) bad(`holding J with the machine gun should fire a stream without using sniper rounds (${m0} → ${m1})`);
+    /* a hit at a nest costs a quarter heart (David, Nov 2026: "being hit only takes away a quarter heart") */
+    { await H(() => { __rr.PF.hook.setShield(0); __rr.PF.hook.god(false); }); await W(600); const a = await H(() => __rr.PF.hook.state().hearts);
+      await H(() => __rr.PF.hook.incomingNow()); await W(700); const b = await H(() => __rr.PF.hook.state().hearts);
+      if (b !== a - 0.25) bad(`a hit at a nest should take a quarter heart (${a} → ${b})`);
+      if (shots) await pb.locator("#cv").screenshot({ path: path.join(shots, "rr-quarter.png") }); }
     /* the tank: bullets bounce off, shots are free missiles */
     await H(() => { __rr.PF.hook.god(false); __rr.PF.hook.givePrize("tank"); }); const t0 = await H(() => { const s = __rr.PF.hook.state(); return [s.hearts, s.shield, s.rounds]; });
     await H(() => __rr.PF.hook.incomingNow()); await W(700);
@@ -716,7 +721,7 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
       { let seen = false; for (let k = 0; k < 100; k++) { await W(100); const n = await H(() => __rr.PF.hook.incoming()); if (n) seen = true; else if (seen) break; } } await W(200); await pe.keyboard.up("KeyK");
       if ((await hs()) !== h0) bad("ducking should dodge a mortar shell");
       await H(() => __rr.PF.hook.forceState(0, "load")); let seen = false; for (let k = 0; k < 40 && (await hs()) === h0; k++) { await W(100); seen = seen || (await H(() => __rr.PF.hook.incoming())) > 0; }
-      if (!seen || (await hs()) !== h0 - 1) bad("a mortar shell you can see coming should cost a heart (or the shield) if you stand"); }
+      { const d = h0 - (await hs()); if (!seen || !(d === 0.25 || d === 1)) bad(`a mortar shell you can see coming should cost a quarter heart (or the shield) if you stand (${d})`); } }
     /* every place has its own look at the nest; the fogged lens is wiped by ducking; the thermal scope works everywhere */
     await H(() => { __rr.PF.hook.god(true); __rr.PF.hook.givePrize("thermal"); });
     for (const k of ["canyon", "ice", "jungle", "foundry", "roofs", "peaks", "mine", "storm"]) { await H(k => __rr.PF.hook.setBiome(k), k); await W(250); if (shots && (k === "mine" || k === "jungle")) await pe.screenshot({ path: path.join(shots, `rr-nest-${k}.png`) }); }

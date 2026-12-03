@@ -384,10 +384,10 @@ const PF = (() => {
   function stop() { if (S && S.opts.onCard) S.opts.onCard(null); cancelAnimationFrame(raf); removeEventListener("keydown", kd); removeEventListener("keyup", ku); for (const k in KEYS) KEYS[k] = false; S = null; }
   const msg = (t, d = 90, c = "#fff") => S.msgs.push({ t, d, c });
   const burst = (x, y, c, n = 8) => { for (let i = 0; i < n; i++) S.parts.push({ x, y, vx: (Math.random() - .5) * 3, vy: -Math.random() * 3, d: 30, c }); };
-  function hurt(why) {
+  function hurt(why, amt = 1) {
     if (S.P.inv > 0 || S.invincible) return;
     if (S.shield) { S.shield = 0; S.P.inv = 90; msg("Shield saved you!", 80, "#9fe7ff"); beep(600, .1, "triangle"); return; }
-    S.hearts--; S.lost++; S.P.inv = S.scope ? 30 : 100; if (S.streak) msg("Bullet streak lost", 50, "#ffb3b3"); S.streak = 0; beep(140, .15); msg(why, 70, "#ffb3b3");
+    S.hearts = Math.round((S.hearts - amt) * 4) / 4; S.lost++; S.P.inv = S.scope ? 30 : 100; if (S.streak) msg("Bullet streak lost", 50, "#ffb3b3"); S.streak = 0; beep(140, .15); msg(why, 70, "#ffb3b3");
     if (S.hearts <= 0) { if (S.scope && !S.scope.nest.boss) { lastChance(); return; } if (S.scope) S.scope.lost = true; end(false); }   /* at a nest: back to the start of that round, not the stage */
   }
   function end(win) {
@@ -1109,7 +1109,8 @@ const PF = (() => {
   const need0 = () => S.ents.some(e => e.t === "nest" && !e.boss && e.x > S.P.x - 40 && e.x - S.P.x < 22 * TS && !e.sentries.gate);
   function hud() {
     const ctx = S.ctx; ctx.fillStyle = "rgba(10,12,30,.55)"; ctx.fillRect(0, 0, VW, 18);
-    for (let i = 0; i < S.hearts; i++) { const x = 6 + i * 12; ctx.fillStyle = "#ff6b6b"; ctx.fillRect(x + 1, 5, 3, 3); ctx.fillRect(x + 5, 5, 3, 3); ctx.fillRect(x, 6, 9, 3); ctx.fillRect(x + 2, 9, 5, 2); ctx.fillRect(x + 4, 11, 1, 1); }
+    for (let i = 0; i < Math.ceil(S.hearts); i++) { const x = 6 + i * 12, f = Math.min(1, S.hearts - i);   /* a heart can be part gone (quarter hearts at the nests) */
+      for (const [c, w] of [["#5c3b44", 10], ["#ff6b6b", Math.round(10 * f)]]) { ctx.save(); ctx.beginPath(); ctx.rect(x, 0, w, 18); ctx.clip(); ctx.fillStyle = c; ctx.fillRect(x + 1, 5, 3, 3); ctx.fillRect(x + 5, 5, 3, 3); ctx.fillRect(x, 6, 9, 3); ctx.fillRect(x + 2, 9, 5, 2); ctx.fillRect(x + 4, 11, 1, 1); ctx.restore(); } }
     let x = 6 + Math.max(S.hearts, 1) * 12 + 6;
     if (S.shield) { txt(ctx, "◆SHIELD", x, 13, 9, "#9fe7ff", "left"); x += 56; }
     txt(ctx, `BLASTER ${S.ammo}`, x, 13, 9, "#9fe7ff", "left"); x += 76;

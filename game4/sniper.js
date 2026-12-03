@@ -624,8 +624,8 @@
       if (b.t === b.dur) {
         if (ss.tank && !sc.duck) { msg(b.mortar ? "BOOM! The shell bounced off your armour" : "CLANG! Bullets bounce off your tank", 50, "#ced4da"); beep(1400, .05, "square", .03); S.hfx.push({ k: "clang", x: VW / 2 - 60 + Math.random() * 120, y: VH - 50, t: 0 }); S.shake = Math.max(S.shake, 4); }
         else if (sc.duck) { msg(b.mortar ? "BOOM! The shell missed you" : "WHOOSH! Ducked just in time", 60, "#9be15d"); beep(900, .05, "triangle"); S.hfx.push({ k: "whoosh", t: 0 }); if (b.mortar) { S.shake = 8; beep(70, .3, "sawtooth", .06); } }
-        else { const h0 = S.hearts, s0 = S.shield; hurt(b.mortar ? "A mortar shell! Duck when it whistles (hold K)" : "Sniped! When a bullet comes, hold K to duck"); if (!S || S.over) return;
-          if (S.hearts < h0 || S.shield < s0) { ss.hurt++; S.hfx.push({ k: "ouch", t: 0, lost: S.hearts < h0 }); S.shake = 12; } if (S.hearts < h0) { splat(); say(S.hearts === 1 ? "LAST HEART! Duck when you see a glint!" : pickOne(["Ouch! Duck when you see the red glint (K).", "That hurt! Shoot first, or hold K."]), 3); } }
+        else { const h0 = S.hearts, s0 = S.shield; hurt(b.mortar ? "A mortar shell! Duck when it whistles (hold K)" : "Sniped! When a bullet comes, hold K to duck", 0.25);   /* a hit at a nest costs a quarter heart (David, Nov 2026) */ if (!S || S.over) return;
+          if (S.hearts < h0 || S.shield < s0) { ss.hurt++; S.hfx.push({ k: "ouch", t: 0, lost: S.hearts < h0, amt: h0 - S.hearts }); S.shake = 12; } if (S.hearts < h0) { splat(); say(S.hearts <= 1 ? "LAST HEART! Duck when you see a glint!" : pickOne(["Ouch! Duck when you see the red glint (K).", "That hurt! Shoot first, or hold K."]), 3); } }
       }
     }
     S.incoming = S.incoming.filter(b => b.t < b.dur);
@@ -1208,13 +1208,14 @@
   }
   /* a clear health bar along the bottom of the scope: big hearts, the lost one shatters, low health pulses */
   function drawHealth(ctx) {
-    const n = S.hearts, max = Math.max(n, S.kit.hearts || n), x0 = 12, y0 = VH - 34, ouch = S.hfx.find(f => f.k === "ouch" && f.lost);
+    const n = S.hearts, max = Math.max(Math.ceil(n), S.kit.hearts || 0), x0 = 12, y0 = VH - 34, ouch = S.hfx.find(f => f.k === "ouch" && f.lost);
     ctx.fillStyle = "rgba(10,12,30,.8)"; ctx.fillRect(x0 - 6, y0 - 6, 28 + max * 20, 30);
     txt(ctx, "HEALTH", x0, y0 + 13, 8, "#ff8787", "left");
     const heart = (x, y, c) => { ctx.fillStyle = K; ctx.fillRect(x, y + 2, 16, 9); ctx.fillRect(x + 2, y, 5, 13); ctx.fillRect(x + 9, y, 5, 13); ctx.fillRect(x + 4, y + 12, 8, 3); ctx.fillStyle = c; ctx.fillRect(x + 1, y + 3, 14, 7); ctx.fillRect(x + 3, y + 1, 3, 11); ctx.fillRect(x + 10, y + 1, 3, 11); ctx.fillRect(x + 5, y + 10, 6, 3); };
-    for (let i = 0; i < max; i++) heart(x0 + 44 + i * 20, y0, i < n ? "#ff4d4d" : "#495057");
-    if (ouch && ouch.t < 40) { const t = ouch.t, x = x0 + 44 + n * 20; ctx.fillStyle = `rgba(255,77,77,${1 - t / 40})`; ctx.fillRect(x - t * 0.6, y0 + t * 0.9, 7, 7); ctx.fillRect(x + 9 + t * 0.6, y0 + t * 0.7, 7, 7); }
-    if (n === 1) { const p = 0.35 + 0.25 * Math.sin(S.t / 6); ctx.strokeStyle = `rgba(255,0,0,${p})`; ctx.lineWidth = 10; ctx.strokeRect(5, 5, VW - 10, VH - 10); txt(ctx, "LOW HEALTH!", x0 + 64 + max * 20, y0 + 13, 10, S.t % 20 < 12 ? "#ff4d4d" : "#fff", "left"); }
+    for (let i = 0; i < max; i++) { const f = Math.max(0, Math.min(1, n - i)), x = x0 + 44 + i * 20; heart(x, y0, "#495057");   /* quarter hearts: the red part shrinks */
+      if (f > 0) { ctx.save(); ctx.beginPath(); ctx.rect(x, y0 - 2, Math.round(16 * f), 20); ctx.clip(); heart(x, y0, "#ff4d4d"); ctx.restore(); } }
+    if (ouch && ouch.t < 40) { const t = ouch.t, x = x0 + 44 + Math.floor(n) * 20; ctx.fillStyle = `rgba(255,77,77,${1 - t / 40})`; ctx.fillRect(x - t * 0.6, y0 + t * 0.9, 7, 7); ctx.fillRect(x + 9 + t * 0.6, y0 + t * 0.7, 7, 7); }
+    if (n <= 1) { const p = 0.35 + 0.25 * Math.sin(S.t / 6); ctx.strokeStyle = `rgba(255,0,0,${p})`; ctx.lineWidth = 10; ctx.strokeRect(5, 5, VW - 10, VH - 10); txt(ctx, "LOW HEALTH!", x0 + 64 + max * 20, y0 + 13, 10, S.t % 20 < 12 ? "#ff4d4d" : "#fff", "left"); }
   }
   /* a bullet coming at you: a bright tracer that grows as it gets closer; over your head if you duck.
      A mortar shell whistles down from the top with a shadow growing where it will land. */
@@ -1262,7 +1263,7 @@
         const a = 1 - f.t / 50; ctx.fillStyle = f.lost ? `rgba(255,0,0,${0.45 * a})` : `rgba(80,180,255,${0.35 * a})`; ctx.fillRect(0, 0, VW, VH);
         ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 2; const cx = VW / 2 + 30, cy = VH / 2 + 20;
         for (const [dx, dy] of [[40, -30], [-50, -10], [20, 45], [-30, 35], [55, 15]]) { ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + dx * 0.5, cy + dy * 0.6); ctx.lineTo(cx + dx, cy + dy); ctx.stroke(); }
-        if (f.lost) { const g = f.t < 6 ? 1.6 - f.t * 0.1 : 1; txt(ctx, "-1 HEART", VW / 2, VH / 2 - 10 - Math.min(f.t, 30) * 0.6, Math.round(20 * g), "#ff6b6b"); }
+        if (f.lost) { const g = f.t < 6 ? 1.6 - f.t * 0.1 : 1; txt(ctx, f.amt && f.amt < 1 ? "-¼ HEART" : "-1 HEART", VW / 2, VH / 2 - 10 - Math.min(f.t, 30) * 0.6, Math.round(20 * g), "#ff6b6b"); }
         else txt(ctx, "SHIELD BLOCKED IT", VW / 2, VH / 2 - 10, 14, "#9fe7ff");
         continue;
       }
