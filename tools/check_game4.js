@@ -360,7 +360,7 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
     for (const m of ["assault", "demo", "rescue", "convoy", "train", "duel"]) if (!pl.missions.includes(m)) bad(`no nest has the ${m} mission`);
     for (const k of ["rifle", "medic", "jet", "mortar", "fox"]) if (!pl.kinds.includes(k)) bad(`no nest has a ${k}`);
     if (pl.kinds.includes("shield")) bad("riot-shield troopers were dropped (David, Nov 2026: too hard): no nest should have one");
-    for (const h of ["run", "chute", "zip", "jet", "train"]) if (!pl.how.includes(h)) bad(`no enemy ever arrives ${h}`); }
+    for (const h of ["run", "chute", "zip", "jet", "train", "bike", "balloon", "cannon", "drill", "glide"]) if (!pl.how.includes(h)) bad(`no enemy ever arrives ${h}`); }
   { await p.evaluate(() => __rr.PF.hook.exitScope()); const r0 = await p.evaluate(() => __rr.PF.hook.state().rounds);
     await p.evaluate(() => __rr.PF.hook.grab()); await p.waitForTimeout(150);
     const r1 = await p.evaluate(() => __rr.PF.hook.state().rounds); if (r1 !== r0 + 1) bad(`grabbing a gold bullet should add a sniper round (${r0} → ${r1})`);
@@ -537,6 +537,19 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
     await pb.keyboard.down("KeyJ"); await W(700); await pb.keyboard.up("KeyJ");
     const m1 = await H(() => [__rr.PF.hook.mg(), __rr.PF.hook.state().rounds]);
     if (!(m0[0] - m1[0] >= 5) || m1[1] !== m0[1]) bad(`holding J with the machine gun should fire a stream without using sniper rounds (${m0} → ${m1})`);
+    /* the surprise arrivals (David, Nov 2026: "more fun surprising enemy types"): each one can be knocked out on its way in; a popped balloon's pilot bails out */
+    await H(() => { __rr.PF.hook.quiet(); __rr.PF.hook.setRounds(40); });
+    for (const [how, wait] of [["bike", 700], ["cannon", 700], ["glide", 900], ["drill", 1500], ["balloon", 1400]]) {
+      const id = await H(h => __rr.PF.hook.arriveAs(h), how); await W(wait);
+      const f = await H(i => __rr.PF.hook.foeState(i), id);
+      if (!f || !f.alive) { bad(`${how}: the arrival should still be on its way in (${JSON.stringify(f)})`); continue; }
+      if (how === "balloon") { await H(f => { __rr.PF.hook.aimPoint(f.x, f.y); __rr.PF.hook.fire(); }, f); await W(150);
+        const g = await H(i => __rr.PF.hook.foeState(i), id); if (!g || g.state !== "chute") bad(`popping the balloon should make the pilot bail out by parachute (${JSON.stringify(g)})`);
+        if (shots) await pb.locator("#cv").screenshot({ path: path.join(shots, "rr-balloon.png") }); continue; }
+      const b = f.box; await H(b => { __rr.PF.hook.aimPoint((b.l + b.r) / 2, (b.top + b.bot) / 2 + 2); __rr.PF.hook.fire(); }, b); await W(150);
+      const g = await H(i => __rr.PF.hook.foeState(i), id); if (!g || g.alive) bad(`${how}: a shot on the way in should knock him out (${JSON.stringify([f.state, g && g.state])})`);
+      if (shots && how === "bike") await pb.locator("#cv").screenshot({ path: path.join(shots, "rr-bike.png") }); }
+    await H(() => __rr.PF.hook.quiet());
     /* a hit at a nest costs a quarter heart (David, Nov 2026: "being hit only takes away a quarter heart") */
     { await H(() => { __rr.PF.hook.setShield(0); __rr.PF.hook.god(false); }); await W(600); const a = await H(() => __rr.PF.hook.state().hearts);
       await H(() => __rr.PF.hook.incomingNow()); await W(700); const b = await H(() => __rr.PF.hook.state().hearts);

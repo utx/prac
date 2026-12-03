@@ -2872,7 +2872,8 @@ const PF = (() => {
     fox:    { name: "The Fox", hp: 3, tip: "A rival sniper high on the ridge. Very fast shots, and he moves after every hit. 3 hits (a headshot counts 2)." },
     decoy:  { name: "Decoy", hp: 0, tip: "A straw dummy in a bucket helmet. It isn't an enemy: shooting it wastes a round." },
     sci:    { name: "Scientist", hp: 0, tip: "A friendly scientist in a white coat. Don't hit them!" } };
-  const ARRIVE = { run: "running in", chute: "by parachute", zip: "down a zipline", jet: "by jetpack", train: "on a train" };
+  const ARRIVE = { run: "running in", chute: "by parachute", zip: "down a zipline", jet: "by jetpack", train: "on a train",
+    bike: "on a dirt bike, over a ramp", balloon: "by hot-air balloon", cannon: "fired from a cannon", drill: "drilling up out of the ground", glide: "by hang glider" };
   const rocksFor = w => w >= 3 ? [80, 190, 300, 410] : [110, 240, 370];
   const PERCH = [[78, FAR - 52], [240, FAR - 62], [402, FAR - 52]];
   const nearRock = (rocks, x) => rocks.slice().sort((a, b) => Math.abs(a - x) - Math.abs(b - x))[0];
@@ -2882,10 +2883,13 @@ const PF = (() => {
     const w = L.world, r = rng((((L.seed >>> 0) ^ Math.imul(id + 1, 2654435761)) >>> 0) || 1), list = MISSION_BY_WORLD[w - 1];
     const mission = list[((L.seed >>> 5) + id) % list.length], pick = a => a[Math.floor(r() * a.length)];
     let start, arrive;
-    if (w === 1) { start = ["rifle", pick(["rifle", "medic"])]; arrive = [["run", "rifle"], ["chute", "rifle"]]; }
-    else if (w === 2) { start = ["rifle", "rifle", pick(["rifle", "medic"])]; arrive = [pick([["zip", "rifle"], ["run", "rifle"]]), pick([["jet", "jet"], ["chute", "rifle"]])]; }
-    else if (w === 3) { start = ["rifle", "mortar", pick(["rifle", "medic"])]; arrive = [["chute", "rifle"], pick([["zip", "rifle"], ["run", "rifle"]]), ["jet", "jet"]]; }
-    else { start = ["rifle", "mortar", pick(["rifle", "medic"])]; arrive = [["chute", "rifle"], ["zip", "rifle"], ["jet", "jet"]]; }   /* no riot shields any more (David, Nov 2026: "too hard") */
+    /* the new surprise arrivals (David, Nov 2026: "more fun surprising enemy types"): a dirt bike over a ramp, a hot-air balloon,
+       a human cannonball, a drill machine bursting out of the ground and a hang glider; none of them shoots on the way in */
+    const ground = () => pick(["run", "bike", "cannon", "drill"]), sky = () => pick(["chute", "balloon", "glide"]);
+    if (w === 1) { start = ["rifle", pick(["rifle", "medic"])]; arrive = [[pick(["run", "bike", "cannon"]), "rifle"], [sky(), "rifle"]]; }
+    else if (w === 2) { start = ["rifle", "rifle", pick(["rifle", "medic"])]; arrive = [[pick(["zip", "run", "bike", "drill", "cannon"]), "rifle"], pick([["jet", "jet"], [sky(), "rifle"]])]; }
+    else if (w === 3) { start = ["rifle", "mortar", pick(["rifle", "medic"])]; arrive = [[sky(), "rifle"], [pick(["zip", "run", "bike", "drill", "cannon"]), "rifle"], ["jet", "jet"]]; }
+    else { start = ["rifle", "mortar", pick(["rifle", "medic"])]; arrive = [[sky(), "rifle"], [pick(["zip", "drill", "cannon", "bike"]), "rifle"], ["jet", "jet"]]; }   /* no riot shields any more (David, Nov 2026: "too hard") */
     if (mission === "duel") start[0] = "fox";
     if (mission === "train") arrive = Array.from({ length: w === 2 ? 2 : 3 }, () => ["train", "rifle"]).concat(arrive.filter(a => a[0] === "jet"));
     const all = start.concat(arrive.map(a => a[1]));
@@ -3044,13 +3048,19 @@ const PF = (() => {
 
   /* ---------- where things are (hit boxes) ---------- */
   const sway = () => { const a = S.kit.steady ? 2.5 : 5.5; return [S.scope.x + a * Math.sin(S.t / 23), S.scope.y + a * 0.8 * Math.sin(S.t / 31 + 1)]; };
-  const AIR = { fly: 1, hover: 1, chute: 1, zip: 1, train: 1, leap: 1 };
+  const AIR = { fly: 1, hover: 1, chute: 1, zip: 1, train: 1, leap: 1, bike: 1, ball: 1, glide: 1, balloon: 1, drill: 1 };
   function eBox(s) {
     if (s.state === "fly" || s.state === "hover") return { l: s.x - 7, r: s.x + 7, top: s.y - 15, head: s.y - 6, bot: s.y + 12, vis: true, air: true };
     if (s.state === "chute") return { l: s.x - 9, r: s.x + 9, top: s.y - 22, head: s.y + 3, bot: s.y + 14, vis: true, air: true };
     if (s.state === "zip") return { l: s.x - 7, r: s.x + 7, top: s.y + 2, head: s.y + 11, bot: s.y + 30, vis: true, air: true };
     if (s.state === "train") return { l: s.x - 7, r: s.x + 7, top: s.y, head: s.y + 9, bot: s.y + (s.roof ? 18 : 14), vis: true, air: true };
     if (s.state === "leap") return { l: s.x - 7, r: s.x + 7, top: s.y, head: s.y + 10, bot: s.y + FH, vis: true, air: true };
+    if (s.state === "bike") return { l: s.x - 10, r: s.x + 10, top: s.y - 27, head: s.y - 19, bot: s.y, vis: true, air: true };
+    if (s.state === "ball") return { l: s.x - 9, r: s.x + 9, top: s.y - 9, head: s.y - 9, bot: s.y + 9, vis: true, air: true };
+    if (s.state === "glide") return { l: s.x - 8, r: s.x + 8, top: s.y + 2, head: s.y + 11, bot: s.y + 28, vis: true, air: true };
+    if (s.state === "balloon") return { l: s.x - 8, r: s.x + 8, top: s.y + 16, head: s.y + 25, bot: s.y + 34, vis: true, air: true };
+    if (s.state === "drill") { const up = Math.max(0, Math.min(1, (s.dt - 70) / 30)), L = LANES[s.lane || 0], top = L.base - FH * L.k * up;
+      return up <= 0 ? { l: 0, r: -1, top: 0, head: 0, bot: -1, vis: false, air: true } : { l: s.x - 7 * L.k, r: s.x + 7 * L.k, top, head: top + 10 * L.k, bot: L.base, vis: true, air: true }; }
     const k = s.k || 1, up = s.state === "hide" ? 0 : s.state === "peek" ? 0.55 : s.state === "heal" ? 0.72 : 1, top = s.base - FH * k * up;
     return { l: s.x - 7 * k, r: s.x + 7 * k, top, head: top + 10 * k, bot: s.kind === "fox" ? s.base - 9 * k : s.base, vis: up > 0 };
   }
@@ -3146,6 +3156,9 @@ const PF = (() => {
   function resolveShot(ss, ax, ay) {
     const st = ss.stat;
     /* 1. in the air (close: no bullet drop): paratroopers, jetpacks, zipliners, train riders, then the vehicles */
+    for (const s of ss.list) if (s.alive && s.state === "balloon" && Math.hypot(ax - s.x, ay - s.y) < 19) {      /* POP: the pilot bails out by parachute */
+      s.state = "chute"; s.y += 30; st.hits++; st.streak++; burst(s.x, s.y - 30, "#ff6b6b", 18); burst(s.x, s.y - 30, "#ffd43b", 10); beep(900, .06, "square", .05); beep(300, .2, "sawtooth", .04);
+      S.hfx.push({ k: "pop", x: s.x, y: s.y - 50, text: "POP!", sub: `+${pts(ss, 50)} · he's bailing out`, c: "#ffd43b", t: 0 }); say("You popped the balloon! Now get the parachute!", 2); return { ok: true, x: ax, y: ay }; }
     for (const s of ss.list) if (s.alive && AIR[s.state] && inBox(eBox(s), ax, ay)) return hitFoe(ss, s, ax, ay, eBox(s));
     const v = vehAt(ss, ax, ay); if (v) { vehHit(ss, v, ax, ay); return { ok: true, x: ax, y: ay }; }
     if (ss.truck && !ss.truck.dead && ax > ss.truck.x - 24 && ax < ss.truck.x + 24 && ay > FAR + 12 && ay < FAR + 36) { say("Hey! That's OUR truck!", 3); msg("FRIENDLY TRUCK: don't shoot it", 50, "#ffb3b3"); return { ok: false, x: ax, y: ay }; }
@@ -3180,7 +3193,7 @@ const PF = (() => {
     if (head) S.hfx.push({ k: "ring", x, y, t: 0 });
     S.stop = head ? 9 : 6; S.shake = head ? 10 : 6;
     beep(head ? 1175 : 784, .07, "triangle", .06); beep(head ? 1760 : 1046, head ? .16 : .1, "triangle", .05);
-    if (s.hp <= 0) { const word = s.state === "chute" ? "SKY SHOT!" : s.state === "zip" ? "ZIPLINE SHOT!" : s.state === "train" ? "TRAIN SHOT!" : AIR[s.state] ? "AIR SHOT!" : head ? "HEADSHOT!" : "HIT!";
+    if (s.hp <= 0) { const word = s.state === "bike" ? "WIPEOUT!" : s.state === "ball" ? "CANNONBALL CATCH!" : s.state === "glide" ? "GLIDER SHOT!" : s.state === "balloon" ? "BASKET SHOT!" : s.state === "drill" ? "DIG SHOT!" : s.state === "chute" ? "SKY SHOT!" : s.state === "zip" ? "ZIPLINE SHOT!" : s.state === "train" ? "TRAIN SHOT!" : AIR[s.state] ? "AIR SHOT!" : head ? "HEADSHOT!" : "HIT!";
       const extra = AIR[s.state] ? 50 : 0; knockout(ss, s, head ? "head" : "body", dir, p + extra, word, b); }
     else { const v = pts(ss, p + 50); S.hfx.push({ k: "mark", x, y, head, t: 0 }, { k: "pop", x: s.x, y: b.top - 12, text: head ? "HEADSHOT!" : "HIT!", sub: `+${v}`, c: head ? "#ff4d4d" : "#fff", t: 0 });
       if (s.kind === "fox") { foxMove(ss, s); say(`The Fox is hit! ${s.hp} more to go. He's moving: find him!`, 3); } else s.hideIn = 10; }
@@ -3189,7 +3202,7 @@ const PF = (() => {
   /* a knock-out: a big tumble, points, combos, and the count of who's left */
   function knockout(ss, s, how, dir, extra, word, b) {
     const st = ss.stat, head = how === "head"; b = b || eBox(s);
-    s.alive = false; s.hp = 0; s.koT = 0; s.koHead = head; s.koDir = dir; s.wasAir = !!AIR[s.state] && s.state !== "leap";
+    s.alive = false; s.hp = 0; s.koT = 0; s.koHead = head; s.koDir = dir; s.wasAir = !!AIR[s.state] && s.state !== "leap" && s.state !== "drill";
     s.rag = { x: s.x, y: (b.top + b.bot) / 2, vx: dir * (how === "blast" ? 2.6 : 1.6), vy: s.wasAir ? 0.5 : how === "blast" ? -5 : -3.4, rot: 0, vr: dir * 0.24, land: false, bounced: false, ground: s.base - 4 * (s.k || 1) };
     s.canRevive = !s.wasAir && s.kind !== "fox" && !s.revived;
     if (s.state === "train") { s.onTrain = true; }
@@ -3381,7 +3394,13 @@ const PF = (() => {
   function spawnArrival(ss, a) {
     const dir = Math.random() < .5 ? 1 : -1, edge = dir > 0 ? -14 : VW + 14;
     if (a.how === "jet") { newFoe(ss, "jet", ss.rocks[0], 1, { state: "fly", x: edge, y: 70 + Math.random() * 40, y0: 70 + Math.random() * 40, vx: dir * (1.0 + 0.1 * ss.w), st: 0, ft: 0 }); say("Jetpack trooper in the sky! No drop up there: aim right at him.", 2); return; }
-    const [at, side] = freeSlot(ss, dir > 0 ? 0 : VW);
+    const [at, side] = freeSlot(ss, dir > 0 ? 0 : VW), lb = LANES[laneOf(ss, at)].base, tx = slotX(ss, at, side);
+    if (a.how === "bike") { newFoe(ss, a.kind, at, side, { state: "bike", x: edge, y: LANES[0].base, vx: dir * 2.6, ramp: edge + dir * (70 + Math.random() * 60), jumped: false, vy: 0 }); say("DIRT BIKE! He's going for the ramp: get him in the air!", 3); beep(180, .3, "sawtooth", .04); return; }
+    if (a.how === "balloon") { const y0 = 54 + Math.random() * 20; newFoe(ss, a.kind, at, side, { state: "balloon", x: edge, y: y0, y0, vx: dir * 0.85, dropX: Math.max(60, Math.min(VW - 60, tx)) }); say("A HOT-AIR BALLOON! Pop it, or hit the pilot in the basket!", 3); return; }
+    if (a.how === "cannon") { const x0 = dir > 0 ? 14 : VW - 14, y0 = LANES[0].base - 16, T = 96; newFoe(ss, a.kind, at, side, { state: "ball", x: x0, y: y0, vx: (tx - x0) / T, vy: -5.8, spin: 0, land: lb });
+      S.hfx.push({ k: "cannon", x: x0, y: LANES[0].base, dir, t: 0 }); S.shake = Math.max(S.shake, 6); beep(70, .4, "sawtooth", .07); say("He fired himself out of a CANNON! Catch him in the air!", 3); return; }
+    if (a.how === "drill") { newFoe(ss, a.kind, at, side, { state: "drill", x: tx, dt: 0 }); say("The ground's shaking... something's DRILLING up!", 3); beep(90, .5, "sawtooth", .03); return; }
+    if (a.how === "glide") { const x0 = edge, y0 = 34, T = 170; newFoe(ss, a.kind, at, side, { state: "glide", x: x0, y: y0, vx: (tx - x0) / T, vy: (lb - 28 - y0) / T }); say("HANG GLIDER coming in! Shoot him before he lands!", 3); return; }
     if (a.how === "zip") { const z = { x0: dir > 0 ? 2 : VW - 2, y0: 26, x1: slotX(ss, at, side), y1: LANES[laneOf(ss, at)].base - 32 * LANES[laneOf(ss, at)].k }; ss.zips.push(z); newFoe(ss, a.kind, at, side, { state: "zip", zt: 0, zip: z, x: z.x0, y: z.y0 }); say("Zipline! Get him before he lands!", 2); beep(1400, .2, "sawtooth", .02); return; }
     newFoe(ss, a.kind, at, side, { state: "run", x: edge, st: 0 }); say(`Enemy running in from the ${dir > 0 ? "left" : "right"}!`, 2);
   }
@@ -3429,7 +3448,7 @@ const PF = (() => {
     if (sc.lost) { if (++sc.lostT >= 110) retryNest(); return; }
     S.hfx.forEach(f => { f.t++; if (f.k === "helmet") { f.x += f.vx; f.y += f.vy; f.vy += 0.25; } if (f.k === "casing") { f.x += f.vx; f.y += f.vy; f.vy += 0.35; if (f.y > VH - 6 && f.vy > 0) { f.vy = -f.vy * 0.4; f.vx *= 0.6; } }
       if (f.k === "rocket" && f.t === 10) vehKill(ss, f.v, true); if (f.k === "crash" && (!S.stop || S.t % 3 === 0)) crashTick(f); });   /* slow motion while the picture freezes */
-    S.hfx = S.hfx.filter(f => f.t < ({ pop: 70, helmet: 60, ouch: 50, boom: 60, crash: 190, kaboom: 110, mush: 150, quake: 40, casing: 55, smoke: 70, puff: 40, clang: 26, rocket: 11, missile: 18, flashpt: 7, flare: 200, bolt: 34 }[f.k] || 26));
+    S.hfx = S.hfx.filter(f => f.t < ({ pop: 70, helmet: 60, ouch: 50, boom: 60, crash: 190, kaboom: 110, mush: 150, quake: 40, casing: 55, smoke: 70, puff: 40, clang: 26, rocket: 11, missile: 18, cannon: 90, bikeoff: 60, balloonaway: 200, flashpt: 7, flare: 200, bolt: 34 }[f.k] || 26));
     for (const q of ss.list) { if (q.flash > 0) q.flash--; if (q.koT !== undefined) q.koT++; if (q.rag) ragTick(q.rag); if (q.hideIn > 0 && --q.hideIn === 0 && q.alive) { q.state = "hide"; q.st = 0; q.hold = 30; if (q.kind !== "fox") q.x = q.at; } }
     if (S.shake > 0) S.shake--; if (sc.kick > 0) sc.kick *= 0.8; if (sc.kick < 0.3) sc.kick = 0;
     if (S.pip) S.pip.t++;
@@ -3515,6 +3534,17 @@ const PF = (() => {
         else if (++s.tst > 150 && s.x > 30 && s.x < VW - 30) s.taim = 0;
         if (s.x >= s.dropX) { s.state = "leap"; s.taim = null; s.vx = (s.tx > s.x ? 1 : -1) * 0.8; s.vy = -3; if (ss.mis.k === "train") missionFail(ss, "a rider jumped off the train"); say("He jumped off the train! He's on the ridge now.", 2); }
         return; }
+      case "bike": { if (!s.jumped && (s.vx > 0 ? s.x >= s.ramp : s.x <= s.ramp)) { s.jumped = true; s.vy = -4.3; burst(s.x, s.y, "#c9b48a", 8); beep(520, .1, "square", .04); }
+        s.x += s.vx; if (s.jumped) { s.vy += 0.22; s.y += s.vy; if (s.vy > 0 && s.y >= LANES[0].base) { S.hfx.push({ k: "bikeoff", x: s.x, y: LANES[0].base, vx: s.vx * 0.8, t: 0 }); burst(s.x, LANES[0].base, "#c9b48a", 10); beep(200, .1, "triangle");
+          s.state = "run"; s.base = LANES[0].base; s.k = LANES[0].k; s.y = undefined; s.st = 0; } }
+        if (s.x < -40 || s.x > VW + 40) { s.state = "run"; s.x = Math.max(0, Math.min(VW, s.x)); s.y = undefined; } return; }
+      case "ball": s.vy += 0.12; s.x += s.vx; s.y += s.vy; s.spin += 0.35;
+        if (s.vy > 0 && s.y >= s.land - 9) { s.state = "run"; s.base = s.land; s.y = undefined; s.st = 0; burst(s.x, s.land, "#c9b48a", 12); S.shake = Math.max(S.shake, 3); beep(110, .12, "triangle"); } return;
+      case "glide": s.x += s.vx; s.y += s.vy; if (s.y >= LANES[laneOf(ss, s.at)].base - 28) { s.state = "run"; s.base = s.y + 28; s.y = undefined; s.st = 0; burst(s.x, s.base, "#c9b48a", 6); } return;
+      case "balloon": s.x += s.vx; s.y = s.y0 + Math.sin(s.st / 40) * 3;
+        if (s.vx > 0 ? s.x >= s.dropX : s.x <= s.dropX) { S.hfx.push({ k: "balloonaway", x: s.x, y: s.y, vx: s.vx, t: 0 }); s.state = "chute"; s.y += 30; say("The pilot jumped! Parachute: sky shot!", 2); } return;
+      case "drill": s.dt++; if (s.dt === 70) { burst(s.x, LANES[laneOf(ss, s.at)].base, "#c9b48a", 18); S.shake = Math.max(S.shake, 5); beep(80, .3, "sawtooth", .06); }
+        if (s.dt >= 110) { s.state = "peek"; s.base = LANES[laneOf(ss, s.at)].base; s.k = LANES[laneOf(ss, s.at)].k; s.lane = laneOf(ss, s.at); s.st = 0; s.hold = 60; } return;
       case "leap": s.vy += 0.3; s.x += s.vx; s.y += s.vy; if (s.y + FH >= LANES[laneOf(ss, s.at)].base) { s.base = s.y + FH; s.y = undefined; s.state = "run"; s.st = 0; burst(s.x, s.base, "#c9b48a", 6); } return;
       case "aim": {
         if (s.st >= glint + 25) {                                              /* the shot: a bullet you can see coming (or at the truck) */
@@ -3785,6 +3815,43 @@ const PF = (() => {
     ctx.restore();
   }
 
+  /* the surprise arrivals, all our own drawing */
+  function drawArrival(ctx, s, ss) {
+    const x = Math.round(s.x), fl = { flash: s.flash > 0 }, R = (c, a, b, w, h) => { ctx.fillStyle = c; ctx.fillRect(a, b, w, h); };
+    if (s.state === "bike") { const y = Math.round(s.y), d = Math.sign(s.vx) || 1;
+      if (!s.jumped) { const rx = Math.round(s.ramp), gy = LANES[0].base; ctx.fillStyle = K; ctx.beginPath(); ctx.moveTo(rx - d * 16, gy); ctx.lineTo(rx + d * 2, gy - 11); ctx.lineTo(rx + d * 2, gy); ctx.fill(); ctx.fillStyle = "#a0703c"; ctx.beginPath(); ctx.moveTo(rx - d * 13, gy - 1); ctx.lineTo(rx, gy - 9); ctx.lineTo(rx, gy - 1); ctx.fill(); }
+      ctx.save(); ctx.translate(x, y); ctx.scale(d, 1); ctx.rotate(s.jumped ? Math.max(-0.5, Math.min(0.5, -s.vy * 0.08)) : 0);
+      for (const wx of [-9, 9]) { ctx.fillStyle = K; ctx.beginPath(); ctx.arc(wx, -5, 5, 0, 7); ctx.fill(); ctx.fillStyle = "#868e96"; ctx.beginPath(); ctx.arc(wx, -5, 2, 0, 7); ctx.fill(); }
+      R(K, -10, -12, 21, 5); R("#e8590c", -9, -11, 19, 3); R(K, 7, -17, 3, 7); R("#adb5bd", 8, -19, 5, 2);
+      ctx.save(); ctx.translate(-1, -38); ctx.scale(0.8, 0.8); drawFigure(ctx, s.kind, "hands", fl); ctx.restore();
+      if (S.t % 4 < 2) { ctx.fillStyle = "rgba(201,180,138,.6)"; ctx.beginPath(); ctx.arc(-16, -3, 3 + (S.t % 3), 0, 7); ctx.fill(); }
+      ctx.restore(); return; }
+    if (s.state === "ball") { const y = Math.round(s.y); ctx.save(); ctx.translate(x, y); ctx.rotate(s.spin);
+      ctx.fillStyle = K; ctx.beginPath(); ctx.arc(0, 0, 9, 0, 7); ctx.fill(); ctx.fillStyle = s.flash > 0 ? "#fff" : "#5c7a3a"; ctx.beginPath(); ctx.arc(0, 0, 7.5, 0, 7); ctx.fill();
+      ctx.fillStyle = (LOOK[s.kind] || LOOK.rifle).helm; ctx.beginPath(); ctx.arc(0, -3, 4.5, Math.PI, 0); ctx.fill(); ctx.fillStyle = "#f2c8a0"; ctx.fillRect(-2, -3, 4, 3); ctx.fillStyle = K; ctx.fillRect(-6, 2, 12, 2);
+      ctx.restore(); for (let i = 1; i < 5; i++) { ctx.fillStyle = `rgba(200,200,200,${0.45 - i * 0.09})`; ctx.beginPath(); ctx.arc(x - s.vx * i * 5, y - s.vy * i * 5, 3 + i, 0, 7); ctx.fill(); } return; }
+    if (s.state === "glide") { const y = Math.round(s.y), d = Math.sign(s.vx) || 1;
+      ctx.fillStyle = K; ctx.beginPath(); ctx.moveTo(x - 24, y + 4); ctx.lineTo(x + d * 6, y - 6); ctx.lineTo(x + 24, y + 4); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#ff922b"; ctx.beginPath(); ctx.moveTo(x - 21, y + 2); ctx.lineTo(x + d * 6, y - 4); ctx.lineTo(x, y + 2); ctx.fill(); ctx.fillStyle = "#fff3bf"; ctx.beginPath(); ctx.moveTo(x, y + 2); ctx.lineTo(x + d * 6, y - 4); ctx.lineTo(x + 21, y + 2); ctx.fill();
+      ctx.strokeStyle = "#495057"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - 6, y + 3); ctx.lineTo(x, y + 12); ctx.lineTo(x + 6, y + 3); ctx.stroke();
+      ctx.save(); ctx.translate(x, y + 6); ctx.scale(0.75, 0.75); drawFigure(ctx, s.kind, "hands", fl); ctx.restore(); return; }
+    if (s.state === "balloon") { const y = Math.round(s.y);
+      ctx.strokeStyle = "#5a3a22"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - 12, y + 10); ctx.lineTo(x - 7, y + 30); ctx.moveTo(x + 12, y + 10); ctx.lineTo(x + 7, y + 30); ctx.stroke();
+      ctx.fillStyle = K; ctx.beginPath(); ctx.arc(x, y, 19, 0, 7); ctx.fill();
+      for (let i = 0; i < 6; i++) { ctx.fillStyle = i % 2 ? "#ffd43b" : "#e03131"; ctx.beginPath(); ctx.ellipse(x, y, 18 - i * 3, 18, 0, 0, 7); ctx.fill(); }
+      ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.beginPath(); ctx.arc(x - 6, y - 7, 5, 0, 7); ctx.fill();
+      ctx.save(); ctx.beginPath(); ctx.rect(x - 20, 0, 40, y + 29); ctx.clip(); ctx.translate(x, y + 16); ctx.scale(0.7, 0.7); drawFigure(ctx, s.kind, "stand", fl); ctx.restore();
+      R(K, x - 9, y + 28, 18, 10); R("#a0703c", x - 8, y + 29, 16, 8); R("#7a5230", x - 8, y + 32, 16, 1); return; }
+    if (s.state === "drill") { const L = LANES[laneOf(ss, s.at)], gy = L.base, k = L.k;
+      if (s.dt < 70) { const sh = (Math.random() - .5) * 2; ctx.strokeStyle = "#3b2f25"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 10 * k + sh, gy); ctx.lineTo(x - 3 * k, gy - 3); ctx.lineTo(x + 2 * k, gy + 1); ctx.lineTo(x + 9 * k + sh, gy - 2); ctx.stroke();
+        if (S.t % 6 < 3) { ctx.fillStyle = "rgba(201,180,138,.7)"; ctx.beginPath(); ctx.arc(x + sh * 4, gy - 3, 3 + s.dt / 14, 0, 7); ctx.fill(); } return; }
+      const up = Math.min(1, (s.dt - 70) / 30), top = gy - FH * k * up;
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VW, gy); ctx.clip();
+      const dx = x + 13 * k, dtop = gy - 30 * k * up; ctx.fillStyle = K; ctx.beginPath(); ctx.moveTo(dx - 7 * k, gy); ctx.lineTo(dx, dtop - 6 * k); ctx.lineTo(dx + 7 * k, gy); ctx.fill();
+      ctx.fillStyle = "#adb5bd"; ctx.beginPath(); ctx.moveTo(dx - 5 * k, gy); ctx.lineTo(dx, dtop - 3 * k); ctx.lineTo(dx + 5 * k, gy); ctx.fill(); ctx.fillStyle = "#495057"; for (let i = 0; i < 3; i++) ctx.fillRect(dx - 4 * k, gy - (6 + i * 8 + (S.t % 4) * 2) * k * up, 8 * k, 2);
+      ctx.translate(x, top); ctx.scale(k, k); drawFigure(ctx, s.kind, "stand", fl); ctx.restore();
+      ctx.fillStyle = "#5a4632"; ctx.beginPath(); ctx.ellipse(x + 4 * k, gy, 16 * k, 3 * k, 0, 0, 7); ctx.fill(); return; }
+  }
   function drawFoe(ctx, s, B, ss) {
     const b = eBox(s), dark = B.dark || B.bg === "storm";
     if (s.state === "ko" && s.rag) {
@@ -3802,6 +3869,7 @@ const PF = (() => {
       if (s.state === "hover") glintAt(ctx, s.x - 2, s.y - 7, Math.max(0, 1 - s.ft / ((70 - 8 * S.G.world) + 25))); return; }
     if (s.state === "train") return;                                             /* drawn with the train */
     if (s.state === "leap") { ctx.save(); ctx.translate(Math.round(s.x), Math.round(s.y)); drawFigure(ctx, s.kind, "run1", { flash: s.flash > 0 }); ctx.restore(); return; }
+    if (s.state === "bike" || s.state === "ball" || s.state === "glide" || s.state === "balloon" || s.state === "drill") return drawArrival(ctx, s, ss);
     if (!b.vis) return;
     const pose = s.state === "aim" ? "aim" : s.state === "run" ? (Math.floor(S.t / 6) % 2 ? "run1" : "run2") : s.state === "heal" ? "kneel" : s.state === "load" ? "load" : "stand";
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VW, s.base); ctx.clip();
@@ -4065,6 +4133,13 @@ const PF = (() => {
   /* things drawn behind the scope's mask (in the world): a mortar shell going up, the Fox's smoke puff, a rocket's trail */
   function hitFxBehind(ctx) {
     for (const f of S.hfx) {
+      if (f.k === "cannon") { const a = f.t < 60 ? 1 : Math.max(0, 1 - (f.t - 60) / 30); ctx.save(); ctx.globalAlpha = a; ctx.translate(f.x, f.y); ctx.scale(f.dir, 1);
+        ctx.fillStyle = K; ctx.beginPath(); ctx.arc(0, -6, 8, 0, 7); ctx.fill(); ctx.fillStyle = "#6b4a2a"; ctx.beginPath(); ctx.arc(0, -6, 6, 0, 7); ctx.fill();
+        ctx.save(); ctx.translate(0, -10); ctx.rotate(-0.75); ctx.fillStyle = K; ctx.fillRect(-2, -6, 26, 12); ctx.fillStyle = "#495057"; ctx.fillRect(-1, -5, 24, 10); ctx.fillStyle = "#ffd43b"; ctx.fillRect(18, -5, 2, 10); ctx.restore();
+        if (f.t < 24) { ctx.fillStyle = `rgba(230,230,230,${0.8 - f.t / 30})`; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(18 + f.t * 0.8 + i * 4, -26 - f.t * 0.6 - i * 3, 4 + f.t * 0.3, 0, 7); ctx.fill(); } if (f.t < 5) { ctx.fillStyle = "#ffd43b"; ctx.beginPath(); ctx.arc(20, -24, 8 - f.t, 0, 7); ctx.fill(); } }
+        ctx.restore(); continue; }
+      if (f.k === "bikeoff") { const x = f.x + f.vx * f.t * (1 - f.t / 120), a = Math.max(0, 1 - f.t / 60); ctx.globalAlpha = a; ctx.fillStyle = K; ctx.beginPath(); ctx.arc(x - 8, f.y - 5, 5, 0, 7); ctx.arc(x + 8, f.y - 5, 5, 0, 7); ctx.fill(); ctx.fillStyle = "#e8590c"; ctx.fillRect(x - 9, f.y - 11, 18, 3); ctx.globalAlpha = 1; continue; }
+      if (f.k === "balloonaway") { const x = f.x + f.vx * f.t, y = f.y - f.t * 0.4; ctx.fillStyle = K; ctx.beginPath(); ctx.arc(x, y, 18, 0, 7); ctx.fill(); ctx.fillStyle = "#e03131"; ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.fill(); ctx.fillStyle = "#ffd43b"; ctx.beginPath(); ctx.ellipse(x, y, 7, 16, 0, 0, 7); ctx.fill(); ctx.fillStyle = "#a0703c"; ctx.fillRect(x - 7, y + 28, 14, 8); continue; }
       if (f.k === "mortarUp") { ctx.fillStyle = K; ctx.fillRect(f.x - 2, f.y - f.t * 6, 4, 6); ctx.fillStyle = "rgba(200,200,200,.5)"; ctx.beginPath(); ctx.arc(f.x, f.y + 4, 4 + f.t * 0.4, 0, 7); ctx.fill(); }
       if (f.k === "puff") { const a = 1 - f.t / 40; ctx.fillStyle = `rgba(230,230,230,${a})`; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(f.x + Math.cos(i * 1.3) * f.t * 0.5, f.y + Math.sin(i * 1.3) * f.t * 0.3, 6 + f.t * 0.3, 0, 7); ctx.fill(); } }
       if (f.k === "missile") { const p = Math.min(1, f.t / 6), x = f.x0 + (f.x - f.x0) * p, y = f.y0 + (f.y - f.y0) * p; ctx.strokeStyle = `rgba(220,220,220,${0.6 - f.t / 30})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(f.x0, f.y0); ctx.lineTo(x, y); ctx.stroke(); if (f.t < 7) { ctx.fillStyle = "#ffa94d"; ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill(); } }
@@ -4205,6 +4280,8 @@ const PF = (() => {
     spawnBox: k => { const ss = curSS(); if (ss) { ss.forceBox = true; spawnBox(ss, k); } },
     mg: () => S ? S.mg || 0 : 0,
     tank: () => !!(curSS() && curSS().tank),
+    arriveAs: how => { const ss = curSS(); if (!ss) return; spawnArrival(ss, { how, kind: "rifle" }); return ss.list[ss.list.length - 1].id; },
+    foeState: id => { const ss = curSS(); const s = ss && ss.list.find(q => q.id === id); return s && { state: s.state, alive: s.alive, x: s.x, y: s.y, box: eBox(s) }; },
     incomingNow: () => { if (!S || !S.scope) return; S.incoming.push({ x0: 200, y0: 150, t: 0, dur: 20 }); },
     plan: (L, id) => nestPlan(L, id), FOE, MISSIONS, WHEEL };
   /* ---------- the main tick ---------- */
