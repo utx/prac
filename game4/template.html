@@ -504,13 +504,13 @@ function showKit() {
 let CH = null;
 function onChest(info, api) {
   const others = ORDER.filter(t => t !== curTrack()), track = others[Math.floor(Math.random() * others.length)];
-  const steps = info.boss ? [[2, 3], [3, 3], [3, 4], [4, 4]][info.world - 1] : [[1, 2], [2, 3], [3, 3], [3, 4]][info.world - 1], rung = steps[Math.floor(Math.random() * steps.length)];
+  const steps = info.boss ? [[2, 3], [3, 3], [3, 4], [4, 4]][info.world - 1] : info.direct ? [[1, 2], [1, 2], [2, 3], [2, 3]][info.world - 1] : [[1, 2], [2, 3], [3, 3], [3, 4]][info.world - 1], rung = steps[Math.floor(Math.random() * steps.length)];
   const q = pick(track, rung, [], info.world); if (!q) { api.lock(); api.resume(); return; }
   S.seen[q.gen || q.id] = S.seed++; save();
   CH = { q, info, api, done: false };
   const t = TR[q.track], letters = "ABCDE", visual = q.visual || q.options.some(o => /<svg/.test(o));
   const m = document.createElement("div"); m.className = "modal"; m.id = "chest";
-  m.innerHTML = `<div class="qcard"><div class="qhead"><span class="px chesthead">${IMG(info.boss ? ART.crate : ART.chest)}${info.boss ? "POWER CRATE" : "TREASURE CHEST"}: ONE GO TO OPEN IT</span><span class="note"><span class="tag ${t.subject}">${t.subject}</span> a bonus question: ${esc(t.name)}</span></div>
+  m.innerHTML = `<div class="qcard"><div class="qhead"><span class="px chesthead">${IMG(info.art ? ART[info.art] : info.boss ? ART.crate : ART.chest)}${info.label || ((info.boss ? "POWER CRATE" : "TREASURE CHEST") + ": ONE GO TO OPEN IT")}</span><span class="note"><span class="tag ${t.subject}">${t.subject}</span> a bonus question: ${esc(t.name)}</span></div>
     <div class="qgrid"><div class="left">${q.passage || ""}<div class="stem">${q.stem}</div></div>
     <div class="right"><div class="opts ${visual ? "visual" : ""}">${q.options.map((o, i) => `<button class="opt" data-i="${i}"><b class="l">${letters[i]}</b><span>${o}</span></button>`).join("")}</div>
     <div class="after hidden" id="ch-after"></div><div id="ch-loot"></div><div class="explain hidden" id="ch-explain"></div></div></div></div>`;
@@ -525,12 +525,12 @@ function chestAnswer(i) {
   let loot = "";
   /* a treasure chest: a right answer spins the loot wheel (David, Nov 2026: "a chance of earning a bazooka for sniping");
      a boss's power crate gives its loot straight away (no nests after the boss) */
-  if (ok && !CH.info.boss) { CH.wheel = { idx: window.__chestIdx != null ? window.__chestIdx : Math.floor(Math.random() * CHEST_WHEEL.length), state: "ready" };
+  if (ok && !CH.info.boss && !CH.info.direct) { CH.wheel = { idx: window.__chestIdx != null ? window.__chestIdx : Math.floor(Math.random() * CHEST_WHEEL.length), state: "ready" };
     loot = `<div class="chestwheel"><div class="wheelwrap"><div class="wpin">▼</div>${wheelSvg(CHEST_WHEEL.map(k => ({ k, rar: CW_RAR[k], name: k })), "chwheel")}</div><button class="btn" id="ch-spin">Spin for your loot! (Space)</button></div>`; }
   else if (ok) loot = lootHtml(CH.api.open(CH.info.pick));
   else CH.api.lock();
   $("#ch-after").classList.remove("hidden");
-  $("#ch-after").innerHTML = `<p class="verdict ${ok ? "ok" : "no"}">${ok ? (CH.wheel ? "✔ Right! Spin the wheel to see what's inside…" : "✔ Right! The crate opens…") : `✘ The lock holds: the answer is ${"ABCDE"[q.answer]}.`}</p><button class="btn ${CH.wheel ? "hidden" : ""}" id="ch-back">Back to the level ▶</button>`;
+  $("#ch-after").innerHTML = `<p class="verdict ${ok ? "ok" : "no"}">${ok ? (CH.wheel ? "✔ Right! Spin the wheel to see what's inside…" : CH.info.chance ? "✔ Right! You're back in the fight…" : "✔ Right! The crate opens…") : `✘ ${CH.info.chance ? "Not this time: the round is lost, but you can try the ridge again from the nest" : CH.info.direct ? "The box stays shut" : "The lock holds"}. The answer is ${"ABCDE"[q.answer]}.`}</p><button class="btn ${CH.wheel ? "hidden" : ""}" id="ch-back">${CH.info.back || "Back to the level ▶"}</button>`;
   $("#ch-loot").innerHTML = loot;
   if (CH.wheel) $("#ch-spin").onclick = chestSpin;
   const ex = $("#ch-explain"); ex.classList.remove("hidden"); ex.innerHTML = q.explain;
@@ -623,7 +623,7 @@ function done(res) {
 }
 
 /* ================= the gear card and ridge report over the scope (the game pauses until SPACE or a tap) ================= */
-const WSHORT = { ammo: [ART.rounds, "+3 AMMO"], boots: ["⤒", "BOOTS"], steady: [ART.steady, "STEADY"], blaster: [ART.blaster, "BLASTER"], bazooka: ["🚀", "BAZOOKA"], ammo3: [ART.rounds, "+3 AMMO"], thermal: ["🔥", "THERMAL"], med: [ART.hearts, "MED KIT"], boom: [A3("grenade"), "BOOM ×3"], ammo6: [ART.rounds, "+6 AMMO"], shield: [ART.shield, "SHIELD"], x2: ["×2", "×2 POINTS"] };
+const WSHORT = { ammo: [ART.rounds, "+3 AMMO"], boots: ["⤒", "BOOTS"], steady: [ART.steady, "STEADY"], blaster: [ART.blaster, "BLASTER"], bazooka: ["🚀", "BAZOOKA"], tank: ["🛡", "TANK"], mgun: ["⁂", "MACHINE GUN"], ammo3: [ART.rounds, "+3 AMMO"], thermal: ["🔥", "THERMAL"], med: [ART.hearts, "MED KIT"], boom: [A3("grenade"), "BOOM ×3"], ammo6: [ART.rounds, "+6 AMMO"], shield: [ART.shield, "SHIELD"], x2: ["×2", "×2 POINTS"] };
 const RARC = { legendary: ["#ffb800", "#e8590c"], epic: ["#b04ad6", "#7b2cbf"], rare: ["#3b8cf0", "#1c5fc4"] };
 function wheelSvg(items, id = "wheel") {
   const n = items.length, a = 2 * Math.PI / n, R = 100;
