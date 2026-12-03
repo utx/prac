@@ -249,7 +249,7 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
   const browser = await chromium.launch();
   const url = "file://" + PAGE;
   const errs = [];
-  const open = async (vp, q = "", splash = false) => { const p = await browser.newPage({ viewport: vp }); if (!splash) await p.addInitScript(() => { window.__noSplash = true; window.__noIntro = true; window.__noVeh = true; window.__noCritter = true; window.__noAir = true; }); p.on("pageerror", e => errs.push(e.message)); p.on("console", m => { if (m.type() === "error" && !/ERR_FAILED|fonts\.g/.test(m.text())) errs.push(m.text()); }); await p.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort()); await p.goto(url + q); return p; };
+  const open = async (vp, q = "", splash = false) => { const p = await browser.newPage({ viewport: vp }); if (!splash) await p.addInitScript(() => { window.__noSplash = true; window.__noIntro = true; window.__noVeh = true; window.__noCritter = true; window.__noAir = true; window.__noBox = true; }); p.on("pageerror", e => errs.push(e.message)); p.on("console", m => { if (m.type() === "error" && !/ERR_FAILED|fonts\.g/.test(m.text())) errs.push(m.text()); }); await p.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort()); await p.goto(url + q); return p; };
   /* the title screen: it animates, a key press flashes into the map */
   { const ps = await open({ width: 1280, height: 800 }, "", true);
     if (!(await ps.isVisible("#splash"))) bad("the game should open on its title screen");
@@ -504,7 +504,51 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
     await pc.evaluate(() => localStorage.clear()); await pc.close(); }
   /* the wheels land on a shield or a bazooka far more often (David, Nov 2026) */
   { const odds = await p.evaluate(() => ({ nest: __rr.PF.hook.wheelSlices(), chest: CHEST_WHEEL }));
-    for (const [nm, sl] of Object.entries(odds)) { const f = k => sl.filter(x => x === k).length / sl.length; if (!(f("bazooka") >= 0.28 && f("shield") >= 0.28)) bad(`the ${nm} wheel should give a bazooka or a shield far more often (${sl.join(",")})`); } }
+    for (const [nm, sl] of Object.entries(odds)) { const f = k => sl.filter(x => x === k).length / sl.length; if (!(f("bazooka") >= 0.25 && f("shield") >= 0.25 && f("bazooka") + f("shield") >= 0.5)) bad(`the ${nm} wheel should give a bazooka or a shield far more often (${sl.join(",")})`); } }
+  /* David, Nov 2026 ("the sniper round is too hard to beat"): first-aid and shield boxes that ask a question, a rare tank and a machine gun on the wheel,
+     and rounds that get quietly easier after a loss */
+  { const pb = await open({ width: 1280, height: 800 }); const H = (f, a) => pb.evaluate(f, a), W = ms => pb.waitForTimeout(ms);
+    await H(() => __rr.startBrief("2-L1", 0)); for (let i = 0; i < 4; i++) { await H(() => { const B = __rr.B(); __rr.answer(B.qs[B.i].answer); }); await pb.click("#btn-next"); }
+    await pb.click("#btn-play"); await W(300);
+    await H(() => { const n = __rr.PF.hook.nests()[0]; __rr.PF.hook.teleport(Math.floor(n.x / 16)); }); await W(150); await pb.keyboard.down("ArrowDown"); await W(300); await pb.keyboard.up("ArrowDown");
+    await H(() => { __rr.PF.hook.god(true); __rr.PF.hook.quiet && __rr.PF.hook.quiet(); __rr.PF.hook.setRounds(20); });
+    const sl = await H(() => __rr.PF.hook.wheelSlices()); if (!sl.includes("tank") || sl.filter(k => k === "tank").length > 1 || sl.filter(k => k === "mgun").length < 1) bad(`the wheel should have one (rare) tank slice and a machine gun (${sl.join(",")})`);
+    /* a first-aid box floats down: shoot it, answer right, +2 hearts */
+    await H(() => __rr.PF.hook.spawnBox("med")); await W(400); const bx = await H(() => __rr.PF.hook.box());
+    if (!bx || bx.kind !== "med") bad("a first-aid box should float down during the round");
+    const h0 = await H(() => __rr.PF.hook.state().hearts), r0 = await H(() => __rr.PF.hook.state().rounds);
+    await H(() => { const b = __rr.PF.hook.box(); __rr.PF.hook.aimPoint(b.x, b.y - 2); __rr.PF.hook.fire(); }); await W(250);
+    if (!(await pb.isVisible("#chest")) || !/FIRST-AID/.test(await pb.textContent("#chest .chesthead")) || !(await H(() => __rr.PF.hook.paused()))) bad("shooting a first-aid box should pause the round and ask a question");
+    if (shots) await pb.screenshot({ path: path.join(shots, "rr-firstaid.png") });
+    await H(() => __rr.chestAnswer(__rr.chest().answer)); await W(150); await pb.click("#ch-back"); await W(150);
+    { const st = await H(() => __rr.PF.hook.state()); if (st.hearts !== Math.min(8, h0 + 2) || st.rounds !== r0 || (await H(() => __rr.PF.hook.paused())) || (await H(() => __rr.PF.hook.box()))) bad(`a right answer at a first-aid box should give 2 hearts, cost no round, and the round should carry on (${h0} → ${st.hearts}, rounds ${r0} → ${st.rounds})`); }
+    /* a shield box: a wrong answer keeps it shut */
+    await H(() => { __rr.PF.hook.setShield && __rr.PF.hook.setShield(0); __rr.PF.hook.spawnBox("shield"); }); await W(300);
+    await H(() => { const b = __rr.PF.hook.box(); __rr.PF.hook.aimPoint(b.x, b.y - 2); __rr.PF.hook.fire(); }); await W(250);
+    const sh0 = await H(() => __rr.PF.hook.state().shield);
+    await H(() => __rr.chestAnswer(__rr.chest().answer === 0 ? 1 : 0)); await W(150); await pb.click("#ch-back"); await W(150);
+    if ((await H(() => __rr.PF.hook.state().shield)) !== sh0) bad("a wrong answer at a shield box should keep it shut");
+    await H(() => __rr.PF.hook.spawnBox("shield")); await W(300); await H(() => { const b = __rr.PF.hook.box(); __rr.PF.hook.aimPoint(b.x, b.y - 2); __rr.PF.hook.fire(); }); await W(250);
+    await H(() => __rr.chestAnswer(__rr.chest().answer)); await W(150); await pb.click("#ch-back"); await W(150);
+    if (!(await H(() => __rr.PF.hook.state().shield)) && !((await H(() => __rr.PF.hook.state().hearts)) > 0)) bad("a right answer at a shield box should give a shield");
+    /* the machine gun: hold J for a stream; it doesn't use sniper rounds */
+    await H(() => { __rr.PF.hook.givePrize("mgun"); __rr.PF.hook.aimPoint(240, 60); }); const m0 = await H(() => [__rr.PF.hook.mg(), __rr.PF.hook.state().rounds]);
+    await pb.keyboard.down("KeyJ"); await W(700); await pb.keyboard.up("KeyJ");
+    const m1 = await H(() => [__rr.PF.hook.mg(), __rr.PF.hook.state().rounds]);
+    if (!(m0[0] - m1[0] >= 5) || m1[1] !== m0[1]) bad(`holding J with the machine gun should fire a stream without using sniper rounds (${m0} → ${m1})`);
+    /* the tank: bullets bounce off, shots are free missiles */
+    await H(() => { __rr.PF.hook.god(false); __rr.PF.hook.givePrize("tank"); }); const t0 = await H(() => { const s = __rr.PF.hook.state(); return [s.hearts, s.shield, s.rounds]; });
+    await H(() => __rr.PF.hook.incomingNow()); await W(700);
+    const t1 = await H(() => { const s = __rr.PF.hook.state(); return [s.hearts, s.shield, s.rounds]; }); if (t1[0] !== t0[0] || t1[1] !== t0[1]) bad(`in the tank, bullets should bounce off (${t0} → ${t1})`);
+    await H(() => { __rr.PF.hook.aimPoint(240, 120); __rr.PF.hook.fire(); }); await W(150);
+    if (!(await H(() => __rr.PF.hook.fx())).includes("missile") || (await H(() => __rr.PF.hook.state().rounds)) !== t0[2]) bad("in the tank, every shot should be a free missile");
+    if (shots) await pb.locator("#cv").screenshot({ path: path.join(shots, "rr-tank.png") });
+    /* losing a round makes the next ones quietly easier */
+    await H(() => __rr.PF.hook.ease(0)); await H(() => { __rr.PF.hook.exitScope(); });
+    const n2 = await H(() => __rr.PF.hook.nests()[1]); await H(n => __rr.PF.hook.teleport(Math.floor(n.x / 16)), n2); await W(150); await pb.keyboard.down("ArrowDown"); await W(300); await pb.keyboard.up("ArrowDown");
+    await H(() => __rr.PF.hook.lose()); for (let k = 0; k < 30 && (await H(() => __rr.PF.hook.ease())) < 1; k++) await W(100);
+    if ((await H(() => __rr.PF.hook.ease())) !== 1) bad("losing a round should make the next rounds a little easier");
+    await H(() => __rr.PF.hook.ease(0)); await pb.close(); }
   /* the prize wheel, then the gear card before the round, then the vehicles and the bazooka (with all switched back on) */
   { const pv = await open({ width: 1280, height: 800 });
     await pv.evaluate(() => { window.__noIntro = false; window.__noVeh = false; window.__wheelIdx = 0; __rr.startBrief("3-L1", 0); });

@@ -2924,6 +2924,10 @@ const PF = (() => {
     return ss;
   }
   const foesLeft = ss => ss.list.filter(q => q.alive).length + ss.queue.length + (ss.trans ? ss.trans.drops.length : 0);
+  /* when a round is lost, the next rounds get quietly easier: enemies aim less often and their bullets take longer to arrive
+     (David, Nov 2026). A round won without a hit eases it back one step. */
+  let EASE = 0;
+  const EASE_AIM = [1, 0.72, 0.52, 0.38];
   const pts = (ss, n) => { if (ss.noPoints) return 0; const v = Math.round(n * (ss.x2 ? 2 : 1)); ss.stat.score = Math.max(0, ss.stat.score + v); return v; };
 
   /* ---------- the prize wheel (David: "a spin the wheel option … a bazooka … extra bullets …") ---------- */
@@ -2935,12 +2939,16 @@ const PF = (() => {
     { k: "boom", name: "Explosive rounds", what: "Your next 3 shots explode: they knock out anyone close by, even behind a rock.", rar: "epic" },
     { k: "ammo6", name: "+6 sniper rounds", what: "Six more shots for this ridge and the rest of the stage.", rar: "epic" },
     { k: "shield", name: "Shield", what: "Blocks the next hit completely (+1 heart instead if you already have one).", rar: "rare" },
-    { k: "x2", name: "Double points", what: "Every point on this ridge counts twice.", rar: "legendary" }];
+    { k: "x2", name: "Double points", what: "Every point on this ridge counts twice.", rar: "legendary" },
+    { k: "tank", name: "Armoured tank", what: "Fight this ridge from a tank: bullets and shells bounce off you, and every shot is a missile that knocks out everyone close by and blows up vehicles.", rar: "legendary" },
+    { k: "mgun", name: "Machine gun", what: "60 bullets: hold J for a non-stop stream. It sprays a little, so sweep it across them.", rar: "epic" }];
   /* the wheel's slices (David, Nov 2026: "make the spin the wheel much more likely to give a shield or a bazooka"): 4 of the 14 slices each */
-  const WHEEL = ["bazooka", "ammo3", "shield", "thermal", "bazooka", "med", "shield", "boom", "bazooka", "ammo6", "shield", "x2", "bazooka", "shield"].map(k => PRIZES.find(p => p.k === k));
+  const WHEEL = ["bazooka", "ammo3", "shield", "mgun", "bazooka", "med", "shield", "boom", "bazooka", "tank", "shield", "thermal", "bazooka", "mgun", "shield", "x2", "bazooka", "ammo6", "shield"].map(k => PRIZES.find(p => p.k === k));
+  /* (David, Nov 2026: a rare TANK slice, "bullets bounce off you and every shot is a missile", and a MACHINE GUN, "a continuous stream of bullets") */
   function givePrize(ss, k) {
     if (k === "bazooka") S.rockets += 2; if (k === "ammo3") S.rounds += 3; if (k === "ammo6") S.rounds += 6; if (k === "med") S.hearts = Math.min(8, S.hearts + 1);
     if (k === "shield") { if (S.shield) S.hearts = Math.min(8, S.hearts + 1); else S.shield = 1; }
+    if (k === "tank") ss.tank = true; if (k === "mgun") S.mg = (S.mg || 0) + 60;
     if (k === "boom") S.boomRounds += 3; if (k === "thermal") ss.thermal = true; if (k === "x2") ss.x2 = true;
     ss.prize = k;
   }
@@ -3063,16 +3071,73 @@ const PF = (() => {
     const any = [ss.trans, ss.veh].find(q => q && !q.dead);
     msg(any ? "Put the crosshair ON the vehicle, then fire" : "No vehicle to rocket yet: wait for a chopper, tank or plane", 70, "#ffa94d"); beep(220, .06, "triangle", .03);
   }
+  /* ---------- first-aid and shield boxes (David, Nov 2026: "earn more hearts by shooting a first aid box and answering a question - also to be able to earn shields") ----------
+     Every so often a box floats down by parachute (sooner when hearts are low). Shoot it (that shot is free) and a question
+     comes up: right = +2 hearts, or a shield; wrong = it stays shut. It lands and waits a while if you miss it. */
+  const BOX_GROUND = 208;
+  const boxAt = (b, x, y) => Math.abs(x - b.x) < 15 && y > b.y - 30 && y < b.y + 11;
+  function boxTick(ss) {
+    if (window.__noBox && !ss.forceBox) return;
+    const b = ss.box;
+    if (!b) { if (ss.boxT === undefined) ss.boxT = 420; if (S.hearts <= 1) ss.boxT = Math.min(ss.boxT, 90); if (--ss.boxT > 0) return; spawnBox(ss); return; }
+    b.t++;
+    if (!b.landed) { b.y += 0.34; b.x += Math.sin(b.t / 40) * 0.35; if (b.y >= BOX_GROUND) { b.y = BOX_GROUND; b.landed = b.t; burst(b.x, b.y + 6, "#c9b48a", 6); } }
+    else if (b.t - b.landed > 720) { ss.box = null; ss.boxT = 780 + Math.floor(Math.random() * 360); }
+  }
+  function spawnBox(ss, kind) {
+    kind = kind || (S.hearts <= 2 ? "med" : !S.shield && Math.random() < 0.45 ? "shield" : "med");
+    ss.box = { kind, x: 70 + Math.random() * 340, y: 62, t: 0, landed: 0 };
+    say(kind === "med" ? "A FIRST-AID BOX! Shoot it and answer a question for +2 hearts!" : "A SHIELD BOX! Shoot it and answer a question for a shield!", 3); beep(988, .08, "triangle"); beep(1318, .1, "triangle");
+  }
+  function nestLoot(k) {
+    if (k === "med") { const before = S.hearts; S.hearts = Math.min(8, S.hearts + 2); return { key: "med", name: "First aid", icon: "❤", what: "+2 hearts", before, after: S.hearts }; }
+    if (S.shield) { const before = S.hearts; S.hearts = Math.min(8, S.hearts + 1); return { key: "med", name: "Shield (you had one, so a heart instead)", icon: "◆", what: "+1 heart", before, after: S.hearts }; }
+    S.shield = 1; return { key: "shield", name: "Shield", icon: "◆", what: "blocks the next hit" };
+  }
+  function shootBox(ss) {
+    const b = ss.box, sc = S.scope; ss.box = null; ss.boxT = 840 + Math.floor(Math.random() * 360); sc.cd = 20; sc.kick = 8;
+    burst(b.x, b.y, b.kind === "med" ? "#ff6b6b" : "#74c0fc", 16); beep(660, .08, "triangle"); beep(990, .12, "triangle");
+    S.hfx.push({ k: "pop", x: b.x, y: b.y - 20, text: b.kind === "med" ? "FIRST AID!" : "SHIELD BOX!", sub: "answer to open it", c: b.kind === "med" ? "#ff8787" : "#74c0fc", t: 0 });
+    if (!S.opts.onChest) { const r = nestLoot(b.kind); msg(`${r.name}: ${r.what}`, 90, "#9be15d"); return; }
+    S.paused = true; for (const k in KEYS) KEYS[k] = false;
+    const api = { open: k => S ? nestLoot(k) : null, lock: () => { if (S) msg("The box stays shut", 60, "#ffb3b3"); }, resume: () => { if (S) { S.paused = false; for (const k in KEYS) KEYS[k] = false; } } };
+    S.opts.onChest({ world: S.G.world, pick: b.kind, direct: true, label: b.kind === "med" ? "FIRST-AID BOX: ANSWER TO OPEN IT (+2 HEARTS)" : "SHIELD BOX: ANSWER TO OPEN IT", art: b.kind === "med" ? "hearts" : "shield", back: "Back to the ridge ▶" }, api);
+  }
+  function drawBox(ctx, b) {
+    const x = Math.round(b.x), y = Math.round(b.y), med = b.kind === "med", pulse = 0.4 + 0.3 * Math.sin(S.t / 6);
+    ctx.fillStyle = `rgba(${med ? "255,120,120" : "116,192,252"},${pulse * 0.45})`; ctx.beginPath(); ctx.arc(x, y - 6, 22, 0, 7); ctx.fill();
+    if (!b.landed) { ctx.strokeStyle = "rgba(30,30,40,.7)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - 7, y - 8); ctx.lineTo(x - 13, y - 24); ctx.moveTo(x + 7, y - 8); ctx.lineTo(x + 13, y - 24); ctx.stroke();
+      ctx.fillStyle = K; ctx.beginPath(); ctx.arc(x, y - 24, 15, Math.PI, 0); ctx.fill(); for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? "#fff" : (med ? "#e03131" : "#1c7ed6"); ctx.beginPath(); ctx.moveTo(x, y - 24); ctx.arc(x, y - 24, 14, Math.PI + i * Math.PI / 4, Math.PI + (i + 1) * Math.PI / 4); ctx.fill(); } }
+    ctx.fillStyle = K; ctx.fillRect(x - 9, y - 8, 18, 15); ctx.fillStyle = med ? "#f8f9fa" : "#1c7ed6"; ctx.fillRect(x - 8, y - 7, 16, 13);
+    if (med) { ctx.fillStyle = "#e03131"; ctx.fillRect(x - 2, y - 5, 4, 9); ctx.fillRect(x - 5, y - 2, 10, 3); }
+    else { ctx.fillStyle = "#e7f5ff"; ctx.beginPath(); ctx.moveTo(x - 4, y - 5); ctx.lineTo(x + 4, y - 5); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 4); ctx.lineTo(x - 4, y); ctx.closePath(); ctx.fill(); }
+    txt(ctx, med ? "SHOOT: +2 ♥" : "SHOOT: SHIELD", x, y - (b.landed ? 14 : 44), 7, med ? "#ffc9c9" : "#d0ebff");
+  }
+  /* the tank's armour round the edge of the view, while the tank prize lasts */
+  function drawTankFrame(ctx) {
+    ctx.fillStyle = "#3d4a2c"; ctx.fillRect(0, VH - 22, VW, 22); ctx.fillRect(0, 31, 14, VH); ctx.fillRect(VW - 14, 31, 14, VH);
+    ctx.fillStyle = "#56653d"; ctx.fillRect(0, VH - 22, VW, 4); ctx.fillStyle = "#1b1b2f"; for (let x = 10; x < VW; x += 30) { ctx.fillRect(x, VH - 12, 3, 3); } for (let y = 50; y < VH; y += 30) { ctx.fillRect(5, y, 3, 3); ctx.fillRect(VW - 8, y, 3, 3); }
+    txt(ctx, "TANK: BULLETS BOUNCE OFF · EVERY SHOT IS A MISSILE", VW / 2, VH - 7, 8, "#e9fac8");
+  }
   /* ---------- firing ---------- */
-  function scopeFire() {
+  function scopeFire(mg) {
     const sc = S.scope, ss = sc.nest.sentries, st = ss.stat; if (sc.cd > 0 || ss.gate) return;
-    const [ax, ay] = sway();
-    if (S.rockets > 0) { const v = vehAt(ss, ax, ay); if (v) return fireRocket(ss, v, ax, ay); }   /* J on a vehicle fires the bazooka when you have a rocket (David, Nov 2026) */
-    if (S.rounds <= 0) { msg("Out of sniper rounds", 60, "#ffb3b3"); say("Out of rounds! Hang on, a supply drop is coming.", 2); beep(90, .1); return; }
-    S.rounds--; sc.cd = 32; sc.flash = 6; sc.kick = 10; st.shots++;
-    beep(150, .1); beep(90, .08, "sawtooth"); setTimeout(() => beep(2600, .03, "triangle", .02), 380);
-    S.hfx.push({ k: "casing", x: VW - 70, y: VH - 40, vx: 2.4 + Math.random(), vy: -3.5 - Math.random() * 1.5, t: 0 }, { k: "smoke", x: VW / 2 + 20, y: VH - 20, t: 0 }, { k: "flashpt", x: ax, y: ay, t: 0 });
-    const boomShot = S.boomRounds > 0; if (boomShot) S.boomRounds--;
+    const [ax0, ay0] = sway(), ax = mg ? ax0 + (Math.random() - .5) * 12 : ax0, ay = mg ? ay0 + (Math.random() - .5) * 12 : ay0;
+    if (ss.box && boxAt(ss.box, ax0, ay0)) return shootBox(ss);                /* a first-aid or shield box: shooting it is free */
+    if (S.rockets > 0 || ss.tank) { const v = vehAt(ss, ax, ay); if (v) return fireRocket(ss, v, ax, ay, ss.tank); }   /* J on a vehicle fires the bazooka when you have a rocket (David, Nov 2026); a tank's every shot is a missile */
+    let boomShot = false;
+    if (ss.tank) { sc.cd = 34; sc.flash = 8; sc.kick = 16; st.shots++; boomShot = true; beep(90, .25, "sawtooth", .07); beep(300, .12, "square", .04); S.shake = Math.max(S.shake, 6);
+      S.hfx.push({ k: "missile", x0: VW / 2, y0: VH + 6, x: ax, y: ay, t: 0 }, { k: "smoke", x: VW / 2, y: VH - 14, t: 0 }); }
+    else if (mg) { S.mg--; sc.cd = 4; sc.flash = 3; sc.kick = 4; st.shots++; beep(220 + Math.random() * 60, .03, "square", .03);
+      if (S.t % 2) S.hfx.push({ k: "casing", x: VW - 70, y: VH - 40, vx: 2.4 + Math.random(), vy: -3.5 - Math.random() * 1.5, t: 0 });
+      if (!S.mg) { msg("Machine gun empty: back to the rifle", 80, "#ffd43b"); } }
+    else {
+      if (S.rounds <= 0) { msg("Out of sniper rounds", 60, "#ffb3b3"); say("Out of rounds! Hang on, a supply drop is coming.", 2); beep(90, .1); return; }
+      S.rounds--; sc.cd = 32; sc.flash = 6; sc.kick = 10; st.shots++;
+      beep(150, .1); beep(90, .08, "sawtooth"); setTimeout(() => beep(2600, .03, "triangle", .02), 380);
+      S.hfx.push({ k: "casing", x: VW - 70, y: VH - 40, vx: 2.4 + Math.random(), vy: -3.5 - Math.random() * 1.5, t: 0 }, { k: "smoke", x: VW / 2 + 20, y: VH - 20, t: 0 });
+      boomShot = S.boomRounds > 0; if (boomShot) S.boomRounds--; }
+    S.hfx.push({ k: "flashpt", x: ax, y: ay, t: 0 });
     const hit = resolveShot(ss, ax, ay);
     sc.fx = hit.x; sc.fy = hit.y;
     if (boomShot && !ss.gate) blast(ss, hit.x, hit.lane !== undefined ? LANES[hit.lane].base - 6 : Math.min(hit.y, FAR - 6), 36 * (hit.lane !== undefined ? LANES[hit.lane].k : 1), "round", hit.lane);
@@ -3293,11 +3358,11 @@ const PF = (() => {
     if (v.k === "plane" && v.drops && v.drops.length) { v.drops.forEach((d, i) => dropChute(ss, v.x + (i - (v.drops.length - 1) / 2) * 22, v.y + 6, d.kind)); v.drops = []; say("The plane's down! The paratroopers bailed out: get them!", 3); }
     else say(pickOne(["KABOOM! That was a big one.", "Vehicle down! Mega points!", "Whoa! Nice blast!"]), 2);
   }
-  function fireRocket(ss, v, x, y) {
-    const sc = S.scope; S.rockets--; sc.cd = 36; sc.kick = 16; ss.stat.shots++; ss.stat.hits++;
+  function fireRocket(ss, v, x, y, free) {
+    const sc = S.scope; if (!free) S.rockets--; sc.cd = 36; sc.kick = 16; ss.stat.shots++; ss.stat.hits++;
     S.hfx.push({ k: "rocket", x0: VW / 2 + 40, y0: VH + 10, x, y, v, t: 0 }, { k: "smoke", x: VW / 2 + 40, y: VH - 14, t: 0 }, { k: "smoke", x: VW / 2 + 60, y: VH - 8, t: -4 });
     beep(110, .4, "sawtooth", .07); beep(300, .25, "square", .04);
-    msg(`ROCKET AWAY! (${S.rockets} left)`, 60, "#ffa94d");
+    msg(free ? "MISSILE AWAY!" : `ROCKET AWAY! (${S.rockets} left)`, 60, "#ffa94d");
   }
 
   /* ---------- arrivals during the round: running in, parachutes, ziplines, jetpacks, the train ---------- */
@@ -3335,12 +3400,12 @@ const PF = (() => {
   /* losing all your hearts at a nest (David, Nov 2026: "when I fail a sniper … I want to restart from the sniper nest (but not get points)"):
      ROUND LOST, then the same round again from the nest, with hearts back and enough rounds, but it earns no points */
   function nestLost() {
-    const sc = S.scope; if (sc.lost) return; sc.lost = true; sc.lostT = 0; S.incoming = []; S.shake = 10;
+    const sc = S.scope; if (sc.lost) return; sc.lost = true; sc.lostT = 0; S.incoming = []; S.shake = 10; EASE = Math.min(3, EASE + 1);
     beep(110, .4, "sawtooth", .06); setTimeout(() => beep(82, .5, "sawtooth", .06), 220); say("Down! We'll try this ridge again: no points this time.", 4);
   }
   function retryNest() {
     const n = S.scope.nest, old = n.sentries;
-    n.sentries = makeSentries(n); n.sentries.noPoints = true; n.sentries.thermal = old.thermal; n.retries = (n.retries || 0) + 1;
+    n.sentries = makeSentries(n); n.sentries.noPoints = true; n.sentries.thermal = old.thermal; n.sentries.tank = old.tank; n.retries = (n.retries || 0) + 1;
     S.hearts = Math.max(S.kit.hearts, 3); S.shield = S.kit.shield ? 1 : 0; S.P.inv = 0; S.rounds = Math.max(S.rounds, n.sentries.plan.need + 2);
     S.hfx = []; S.splats = []; S.stop = 0; S.scope = null;
     enterNest(n); msg("RETRY: the same ridge again, but this round earns no points", 160, "#ffb3b3");
@@ -3350,7 +3415,7 @@ const PF = (() => {
     if (sc.lost) { if (++sc.lostT >= 110) retryNest(); return; }
     S.hfx.forEach(f => { f.t++; if (f.k === "helmet") { f.x += f.vx; f.y += f.vy; f.vy += 0.25; } if (f.k === "casing") { f.x += f.vx; f.y += f.vy; f.vy += 0.35; if (f.y > VH - 6 && f.vy > 0) { f.vy = -f.vy * 0.4; f.vx *= 0.6; } }
       if (f.k === "rocket" && f.t === 10) vehKill(ss, f.v, true); if (f.k === "crash" && (!S.stop || S.t % 3 === 0)) crashTick(f); });   /* slow motion while the picture freezes */
-    S.hfx = S.hfx.filter(f => f.t < ({ pop: 70, helmet: 60, ouch: 50, boom: 60, crash: 190, kaboom: 110, mush: 150, quake: 40, casing: 55, smoke: 70, puff: 40, clang: 26, rocket: 11, flashpt: 7, flare: 200, bolt: 34 }[f.k] || 26));
+    S.hfx = S.hfx.filter(f => f.t < ({ pop: 70, helmet: 60, ouch: 50, boom: 60, crash: 190, kaboom: 110, mush: 150, quake: 40, casing: 55, smoke: 70, puff: 40, clang: 26, rocket: 11, missile: 18, flashpt: 7, flare: 200, bolt: 34 }[f.k] || 26));
     for (const q of ss.list) { if (q.flash > 0) q.flash--; if (q.koT !== undefined) q.koT++; if (q.rag) ragTick(q.rag); if (q.hideIn > 0 && --q.hideIn === 0 && q.alive) { q.state = "hide"; q.st = 0; q.hold = 30; if (q.kind !== "fox") q.x = q.at; } }
     if (S.shake > 0) S.shake--; if (sc.kick > 0) sc.kick *= 0.8; if (sc.kick < 0.3) sc.kick = 0;
     if (S.pip) S.pip.t++;
@@ -3370,9 +3435,11 @@ const PF = (() => {
     /* the round is won: a short celebration, then the report */
     if (ss.gate) { if (ss.wonT >= 0 && ++ss.wonT === 90) ss.card = cardFor(ss, true); return; }
     for (const b of S.incoming) {                                              /* bullets and shells flying at you */
+      if (!b.eased) { b.eased = true; b.dur = Math.round(b.dur * (1 + 0.18 * EASE)); }
       b.t++;
       if (b.t === b.dur) {
-        if (sc.duck) { msg(b.mortar ? "BOOM! The shell missed you" : "WHOOSH! Ducked just in time", 60, "#9be15d"); beep(900, .05, "triangle"); S.hfx.push({ k: "whoosh", t: 0 }); if (b.mortar) { S.shake = 8; beep(70, .3, "sawtooth", .06); } }
+        if (ss.tank && !sc.duck) { msg(b.mortar ? "BOOM! The shell bounced off your armour" : "CLANG! Bullets bounce off your tank", 50, "#ced4da"); beep(1400, .05, "square", .03); S.hfx.push({ k: "clang", x: VW / 2 - 60 + Math.random() * 120, y: VH - 50, t: 0 }); S.shake = Math.max(S.shake, 4); }
+        else if (sc.duck) { msg(b.mortar ? "BOOM! The shell missed you" : "WHOOSH! Ducked just in time", 60, "#9be15d"); beep(900, .05, "triangle"); S.hfx.push({ k: "whoosh", t: 0 }); if (b.mortar) { S.shake = 8; beep(70, .3, "sawtooth", .06); } }
         else { const h0 = S.hearts, s0 = S.shield; hurt(b.mortar ? "A mortar shell! Duck when it whistles (hold K)" : "Sniped! When a bullet comes, hold K to duck"); if (!S || S.over) return;
           if (S.hearts < h0 || S.shield < s0) { ss.hurt++; S.hfx.push({ k: "ouch", t: 0, lost: S.hearts < h0 }); S.shake = 12; } if (S.hearts < h0) { splat(); say(S.hearts === 1 ? "LAST HEART! Duck when you see a glint!" : pickOne(["Ouch! Duck when you see the red glint (K).", "That hurt! Shoot first, or hold K."]), 3); } }
       }
@@ -3382,14 +3449,15 @@ const PF = (() => {
     if (!sc.duck) {
       const v = 2.4; if (KEYS.left) sc.x -= v; if (KEYS.right) sc.x += v; if (KEYS.up || KEYS.jump) sc.y -= v; if (KEYS.down) sc.y += v;
       sc.x = Math.max(16, Math.min(VW - 16, sc.x)); sc.y = Math.max(24, Math.min(VH - 30, sc.y));
-      if (pressed("fire")) scopeFire();
+      if (S.mg > 0 && KEYS.fire) { pressed("fire"); if (sc.cd <= 0) scopeFire(true); }   /* the machine gun: hold J */
+      else if (pressed("fire")) scopeFire();
       if (pressed("rocket")) scopeRocket();
     } else if (ss.fog > 0) { ss.fog = Math.max(0, ss.fog - 0.04); sc.wipe = 12; if (!wasDuck && ss.fog > 0.3) beep(500, .06, "triangle", .02); }
     if (pressed("leave") || pressed("use")) { ss.card = cardFor(ss, false); return; }
     if (sc.cd > 0) sc.cd--; if (sc.flash > 0) sc.flash--; if (sc.wipe > 0) sc.wipe--;
     /* out of rounds: a slow supply drop (never stuck) */
     if (S.rounds <= 0) { if (++sc.supply === 300) { S.rounds += 2; msg("Supply drop: +2 sniper rounds (gather bullets to skip the wait)", 120, "#9be15d"); say("Supply drop! Two more rounds. Make them count!", 2); sc.supply = 0; } else if (sc.supply === 1) msg("Out of rounds: a supply drop is on its way…", 120, "#ffd43b"); } else sc.supply = 0;
-    arrivals(ss); vehTick(ss); trainTick(ss); looksTick(ss);
+    arrivals(ss); vehTick(ss); trainTick(ss); looksTick(ss); boxTick(ss);
     if (ss.truck) truckTick(ss);
     npcTick(ss);
     for (const s of ss.list) if (s.alive && !s.freeze) foeTick(ss, s, w);
@@ -3397,7 +3465,7 @@ const PF = (() => {
     if (!ss.gate && foesLeft(ss) === 0) winRound(ss);
   }
   function winRound(ss) {
-    ss.gate = true; ss.wonT = 0; S.incoming = [];
+    ss.gate = true; ss.wonT = 0; S.incoming = []; ss.box = null; if (!ss.hurt && EASE > 0) EASE--;
     const g = S.ents.find(e => e.t === "gate" && e.nest === ss.nest.id); if (g) S.G.gateOpen[g.col] = true;
     if (ss.mis.k === "rescue" && !ss.mis.failed) missionDone(ss);
     if (ss.mis.k === "convoy" && ss.truck && !ss.truck.dead) missionDone(ss);
@@ -3462,7 +3530,7 @@ const PF = (() => {
       if (body && r < 0.7) { body.healer = s.id; s.body = body.id; s.tx = body.rag.x + (body.rag.x > s.x ? -12 : 12); s.bodyLane = body.lane; s.state = "run"; s.st = 0; return; }
     }
     if (s.state === "hide") { if (s.kind !== "fox") s.side = Math.random() < 0.5 ? -1 : 1; out();
-      const aimP = s.kind === "fox" ? 0.75 : s.kind === "medic" ? 0 : (0.45 + 0.08 * w);
+      const aimP = (s.kind === "fox" ? 0.75 : s.kind === "medic" ? 0 : (0.45 + 0.08 * w)) * EASE_AIM[EASE];
       if (r < aimP) { if (s.kind === "mortar") { s.state = "load"; s.st = 0; } else { s.state = "aim"; s.st = 0; s.tgt = ss.truck && !ss.truck.dead && ss.truck.x > 20 && ss.truck.x < VW - 20 && Math.random() < 0.5 ? "truck" : null; if (s.tgt) say("He's aiming at the TRUCK! Shoot him first!", 2); } }
       else { s.state = "peek"; s.st = 0; s.hold = 45 + Math.random() * 40 - 5 * w; } }
     else if (s.state === "peek") {
@@ -3840,6 +3908,7 @@ const PF = (() => {
     for (const z of ss.zips) { ctx.strokeStyle = K; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(z.x0, z.y0); ctx.lineTo(z.x1, z.y1); ctx.stroke(); ctx.strokeStyle = "#adb5bd"; ctx.lineWidth = 1; ctx.stroke(); }
     for (const s of ss.list) if (s.alive && AIR[s.state] && s.state !== "train") drawFoe(ctx, s, B, ss);
     drawVeh(ctx, ss, "sky");
+    if (ss.box) drawBox(ctx, ss.box);
     ctx.fillStyle = "#3b2f25"; ctx.fillRect(0, 244, VW, VH - 244); ctx.fillStyle = "#4e3d2e"; for (let x = 0; x < VW; x += 40) ctx.fillRect(x + 2, 246, 36, 8);
     S.parts.forEach(p => { ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); });
     /* each place's weather and light */
@@ -3850,6 +3919,7 @@ const PF = (() => {
     if (bg === "mesa" && S.t % 900 < 300) { const x = (S.t % 900) * 1.8 - 30; ctx.strokeStyle = "#a0703c"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, FAR - 6, 6, S.t / 4, S.t / 4 + 5); ctx.stroke(); ctx.beginPath(); ctx.arc(x, FAR - 6, 3, S.t / 3, S.t / 3 + 4); ctx.stroke(); }
     const lights = []; S.hfx.forEach(f => { if (f.k === "muzzle" && f.t < 8) lights.push([f.x, f.y, 50, 1]); if (f.k === "boom" && f.t < 40) lights.push([f.x, f.y, 160, 1]); if (f.k === "flashpt") lights.push([f.x, f.y, 40, 0.8]);
       if (f.k === "flare") { const fy = Math.max(40, f.y - f.t * 2), a = f.t < 150 ? 1 : 1 - (f.t - 150) / 50; lights.push([f.x + Math.sin(f.t / 20) * 10, fy, 280, a]); } });
+    if (ss.box) lights.push([ss.box.x, ss.box.y - 8, 60, 1]);
     if (B.dark) { for (const x of LANTERNS) lights.push([x, 45, 90, 0.9], [x, FAR - 14, 70, 0.55]); drawDark(ctx, ss, 0.84, lights); }
     if (bg === "storm") drawDark(ctx, ss, ss.lightT > 0 ? 0.45 * (1 - ss.lightT / 40) ** 2 : 0.45, lights);
     if (bg === "skyline") drawDark(ctx, ss, 0.32, lights.concat([[327, 96, 70, 0.8]]));
@@ -3892,6 +3962,7 @@ const PF = (() => {
     hitFx(ctx);
     ctx.restore();
     /* the rifle's own bits at the bottom: casings and smoke fly out of the frame */
+    if (ss.tank) drawTankFrame(ctx);
     drawSplats(ctx); drawHealth(ctx); if (!cardUp(sc)) drawPipBox(ctx);
     if (sc.lost) { ctx.fillStyle = "rgba(120,0,0,.55)"; ctx.fillRect(0, 0, VW, VH); txt(ctx, "ROUND LOST", VW / 2, VH / 2 - 6, 30, "#ffffff"); txt(ctx, "The enemies got you down to zero hearts", VW / 2, VH / 2 + 18, 10, "#ffc9c9"); txt(ctx, "Try this ridge again from the nest (no points this time)", VW / 2, VH / 2 + 36, 10, "#ffe066"); }
     if (sc.splash) return drawSplash(ctx, sc);
@@ -3904,6 +3975,8 @@ const PF = (() => {
     ctx.fillStyle = "rgba(10,12,30,.78)"; ctx.fillRect(0, 0, VW, 31);
     let x = 8; txt(ctx, `SNIPER ${S.rounds}`, x, 12, 9, "#ffd43b", "left"); x += 66;
     if (S.rockets) { txt(ctx, `ROCKETS ${S.rockets}`, x, 12, 9, "#ffa94d", "left"); x += 70; }
+    if (S.mg) { txt(ctx, `MG ${S.mg} (hold J)`, x, 12, 9, "#ffe066", "left"); x += 90; }
+    if (ss.tank) { txt(ctx, "TANK", x, 12, 9, "#c0eb75", "left"); x += 40; }
     if (S.boomRounds) { txt(ctx, `BOOM x${S.boomRounds}`, x, 12, 9, "#ff922b", "left"); x += 56; }
     if (ss.x2) { txt(ctx, "x2 POINTS", x, 12, 9, "#ffec99", "left"); x += 64; }
     if (S.shield) txt(ctx, "◆ SHIELD", x, 12, 9, "#9fe7ff", "left");
@@ -3979,6 +4052,7 @@ const PF = (() => {
     for (const f of S.hfx) {
       if (f.k === "mortarUp") { ctx.fillStyle = K; ctx.fillRect(f.x - 2, f.y - f.t * 6, 4, 6); ctx.fillStyle = "rgba(200,200,200,.5)"; ctx.beginPath(); ctx.arc(f.x, f.y + 4, 4 + f.t * 0.4, 0, 7); ctx.fill(); }
       if (f.k === "puff") { const a = 1 - f.t / 40; ctx.fillStyle = `rgba(230,230,230,${a})`; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(f.x + Math.cos(i * 1.3) * f.t * 0.5, f.y + Math.sin(i * 1.3) * f.t * 0.3, 6 + f.t * 0.3, 0, 7); ctx.fill(); } }
+      if (f.k === "missile") { const p = Math.min(1, f.t / 6), x = f.x0 + (f.x - f.x0) * p, y = f.y0 + (f.y - f.y0) * p; ctx.strokeStyle = `rgba(220,220,220,${0.6 - f.t / 30})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(f.x0, f.y0); ctx.lineTo(x, y); ctx.stroke(); if (f.t < 7) { ctx.fillStyle = "#ffa94d"; ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill(); } }
       if (f.k === "rocket") { const p = f.t / 10, x = f.x0 + (f.x - f.x0) * p, y = f.y0 + (f.y - f.y0) * p; ctx.strokeStyle = "rgba(200,200,200,.6)"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(f.x0, f.y0); ctx.lineTo(x, y); ctx.stroke();
         ctx.fillStyle = "#ff922b"; ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill(); ctx.fillStyle = "#fff3bf"; ctx.beginPath(); ctx.arc(x, y, 2.5, 0, 7); ctx.fill(); }
     }
@@ -4089,6 +4163,7 @@ const PF = (() => {
     splash: () => S && S.scope && S.scope.splash && { n: S.scope.splash.foes.length, up: S.scope.splash.up, coming: S.scope.splash.coming, left: foesLeft(S.scope.nest.sentries) },
     wheel: () => S && S.scope && S.scope.wheel && { spun: S.scope.wheel.spun, done: S.scope.wheel.done, idx: S.scope.wheel.idx, prize: S.scope.wheel.idx >= 0 ? WHEEL[S.scope.wheel.idx].k : null },
     givePrize: k => { const ss = curSS(); if (ss) givePrize(ss, k); },
+    setShield: n => { if (S) S.shield = n; },
     gear: () => S && { rockets: S.rockets, boomRounds: S.boomRounds, rounds: S.rounds, hearts: S.hearts, shield: S.shield, thermal: !!(curSS() && curSS().thermal), x2: !!(curSS() && curSS().x2) },
     spawnVeh: k => { const ss = curSS(); if (!ss) return; if (k === "plane") { launchTransport(ss, [{ kind: "rifle" }]); ss.trans.drops = [{ x: VW / 2, kind: "rifle" }]; } else spawnVeh(ss, k); },
     vehicles: () => { const ss = curSS(); if (!ss) return null; const v = ss.veh || ss.trans; return { veh: v && { k: v.k, hp: v.hp, dead: !!v.dead, x: v.x, y: v.y, state: v.state }, chutes: ss.list.filter(s => s.alive && s.state === "chute").map(c => ({ x: c.x, y: c.y })), stat: Object.assign({}, ss.stat) }; },
@@ -4110,6 +4185,12 @@ const PF = (() => {
     pip: () => S && S.pip && S.pip.text,
     god: on => { if (S) S.invincible = !!on; },
     wheelSlices: () => WHEEL.map(p => p.k),
+    ease: n => { if (n !== undefined) EASE = n; return EASE; },
+    box: () => { const ss = curSS(); return ss && ss.box && { kind: ss.box.kind, x: ss.box.x, y: ss.box.y, landed: !!ss.box.landed }; },
+    spawnBox: k => { const ss = curSS(); if (ss) { ss.forceBox = true; spawnBox(ss, k); } },
+    mg: () => S ? S.mg || 0 : 0,
+    tank: () => !!(curSS() && curSS().tank),
+    incomingNow: () => { if (!S || !S.scope) return; S.incoming.push({ x0: 200, y0: 150, t: 0, dur: 20 }); },
     plan: (L, id) => nestPlan(L, id), FOE, MISSIONS, WHEEL };
   /* ---------- the main tick ---------- */
   function tick() {
@@ -5229,13 +5310,13 @@ function showKit() {
 let CH = null;
 function onChest(info, api) {
   const others = ORDER.filter(t => t !== curTrack()), track = others[Math.floor(Math.random() * others.length)];
-  const steps = info.boss ? [[2, 3], [3, 3], [3, 4], [4, 4]][info.world - 1] : [[1, 2], [2, 3], [3, 3], [3, 4]][info.world - 1], rung = steps[Math.floor(Math.random() * steps.length)];
+  const steps = info.boss ? [[2, 3], [3, 3], [3, 4], [4, 4]][info.world - 1] : info.direct ? [[1, 2], [1, 2], [2, 3], [2, 3]][info.world - 1] : [[1, 2], [2, 3], [3, 3], [3, 4]][info.world - 1], rung = steps[Math.floor(Math.random() * steps.length)];
   const q = pick(track, rung, [], info.world); if (!q) { api.lock(); api.resume(); return; }
   S.seen[q.gen || q.id] = S.seed++; save();
   CH = { q, info, api, done: false };
   const t = TR[q.track], letters = "ABCDE", visual = q.visual || q.options.some(o => /<svg/.test(o));
   const m = document.createElement("div"); m.className = "modal"; m.id = "chest";
-  m.innerHTML = `<div class="qcard"><div class="qhead"><span class="px chesthead">${IMG(info.boss ? ART.crate : ART.chest)}${info.boss ? "POWER CRATE" : "TREASURE CHEST"}: ONE GO TO OPEN IT</span><span class="note"><span class="tag ${t.subject}">${t.subject}</span> a bonus question: ${esc(t.name)}</span></div>
+  m.innerHTML = `<div class="qcard"><div class="qhead"><span class="px chesthead">${IMG(info.art ? ART[info.art] : info.boss ? ART.crate : ART.chest)}${info.label || ((info.boss ? "POWER CRATE" : "TREASURE CHEST") + ": ONE GO TO OPEN IT")}</span><span class="note"><span class="tag ${t.subject}">${t.subject}</span> a bonus question: ${esc(t.name)}</span></div>
     <div class="qgrid"><div class="left">${q.passage || ""}<div class="stem">${q.stem}</div></div>
     <div class="right"><div class="opts ${visual ? "visual" : ""}">${q.options.map((o, i) => `<button class="opt" data-i="${i}"><b class="l">${letters[i]}</b><span>${o}</span></button>`).join("")}</div>
     <div class="after hidden" id="ch-after"></div><div id="ch-loot"></div><div class="explain hidden" id="ch-explain"></div></div></div></div>`;
@@ -5250,12 +5331,12 @@ function chestAnswer(i) {
   let loot = "";
   /* a treasure chest: a right answer spins the loot wheel (David, Nov 2026: "a chance of earning a bazooka for sniping");
      a boss's power crate gives its loot straight away (no nests after the boss) */
-  if (ok && !CH.info.boss) { CH.wheel = { idx: window.__chestIdx != null ? window.__chestIdx : Math.floor(Math.random() * CHEST_WHEEL.length), state: "ready" };
+  if (ok && !CH.info.boss && !CH.info.direct) { CH.wheel = { idx: window.__chestIdx != null ? window.__chestIdx : Math.floor(Math.random() * CHEST_WHEEL.length), state: "ready" };
     loot = `<div class="chestwheel"><div class="wheelwrap"><div class="wpin">▼</div>${wheelSvg(CHEST_WHEEL.map(k => ({ k, rar: CW_RAR[k], name: k })), "chwheel")}</div><button class="btn" id="ch-spin">Spin for your loot! (Space)</button></div>`; }
   else if (ok) loot = lootHtml(CH.api.open(CH.info.pick));
   else CH.api.lock();
   $("#ch-after").classList.remove("hidden");
-  $("#ch-after").innerHTML = `<p class="verdict ${ok ? "ok" : "no"}">${ok ? (CH.wheel ? "✔ Right! Spin the wheel to see what's inside…" : "✔ Right! The crate opens…") : `✘ The lock holds: the answer is ${"ABCDE"[q.answer]}.`}</p><button class="btn ${CH.wheel ? "hidden" : ""}" id="ch-back">Back to the level ▶</button>`;
+  $("#ch-after").innerHTML = `<p class="verdict ${ok ? "ok" : "no"}">${ok ? (CH.wheel ? "✔ Right! Spin the wheel to see what's inside…" : "✔ Right! The crate opens…") : `✘ ${CH.info.direct ? "The box stays shut" : "The lock holds"}: the answer is ${"ABCDE"[q.answer]}.`}</p><button class="btn ${CH.wheel ? "hidden" : ""}" id="ch-back">${CH.info.back || "Back to the level ▶"}</button>`;
   $("#ch-loot").innerHTML = loot;
   if (CH.wheel) $("#ch-spin").onclick = chestSpin;
   const ex = $("#ch-explain"); ex.classList.remove("hidden"); ex.innerHTML = q.explain;
@@ -5348,7 +5429,7 @@ function done(res) {
 }
 
 /* ================= the gear card and ridge report over the scope (the game pauses until SPACE or a tap) ================= */
-const WSHORT = { ammo: [ART.rounds, "+3 AMMO"], boots: ["⤒", "BOOTS"], steady: [ART.steady, "STEADY"], blaster: [ART.blaster, "BLASTER"], bazooka: ["🚀", "BAZOOKA"], ammo3: [ART.rounds, "+3 AMMO"], thermal: ["🔥", "THERMAL"], med: [ART.hearts, "MED KIT"], boom: [A3("grenade"), "BOOM ×3"], ammo6: [ART.rounds, "+6 AMMO"], shield: [ART.shield, "SHIELD"], x2: ["×2", "×2 POINTS"] };
+const WSHORT = { ammo: [ART.rounds, "+3 AMMO"], boots: ["⤒", "BOOTS"], steady: [ART.steady, "STEADY"], blaster: [ART.blaster, "BLASTER"], bazooka: ["🚀", "BAZOOKA"], tank: ["🛡", "TANK"], mgun: ["⁂", "MACHINE GUN"], ammo3: [ART.rounds, "+3 AMMO"], thermal: ["🔥", "THERMAL"], med: [ART.hearts, "MED KIT"], boom: [A3("grenade"), "BOOM ×3"], ammo6: [ART.rounds, "+6 AMMO"], shield: [ART.shield, "SHIELD"], x2: ["×2", "×2 POINTS"] };
 const RARC = { legendary: ["#ffb800", "#e8590c"], epic: ["#b04ad6", "#7b2cbf"], rare: ["#3b8cf0", "#1c5fc4"] };
 function wheelSvg(items, id = "wheel") {
   const n = items.length, a = 2 * Math.PI / n, R = 100;
