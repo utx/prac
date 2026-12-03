@@ -358,7 +358,8 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
       if (!P.arrive.length || P.total !== P.start.length + P.arrive.length || P.start.length < 2) out.bad.push(`${L.id}#${n.id}`); if (L.world === 1 && (P.mission === "duel" || P.mission === "convoy" || P.mission === "train")) out.bad.push(`${L.id}#${n.id} ${P.mission} in world 1`); } } return { bad: out.bad, missions: [...out.missions], kinds: [...out.kinds], how: [...out.how] }; });
     if (pl.bad.length) bad(`nests without a proper round (enemies to start with and more arriving): ${pl.bad.slice(0, 8).join(", ")}`);
     for (const m of ["assault", "demo", "rescue", "convoy", "train", "duel"]) if (!pl.missions.includes(m)) bad(`no nest has the ${m} mission`);
-    for (const k of ["rifle", "medic", "shield", "jet", "mortar", "fox"]) if (!pl.kinds.includes(k)) bad(`no nest has a ${k}`);
+    for (const k of ["rifle", "medic", "jet", "mortar", "fox"]) if (!pl.kinds.includes(k)) bad(`no nest has a ${k}`);
+    if (pl.kinds.includes("shield")) bad("riot-shield troopers were dropped (David, Nov 2026: too hard): no nest should have one");
     for (const h of ["run", "chute", "zip", "jet", "train"]) if (!pl.how.includes(h)) bad(`no enemy ever arrives ${h}`); }
   { await p.evaluate(() => __rr.PF.hook.exitScope()); const r0 = await p.evaluate(() => __rr.PF.hook.state().rounds);
     await p.evaluate(() => __rr.PF.hook.grab()); await p.waitForTimeout(150);
@@ -650,13 +651,9 @@ console.log(`content: ${TRACKS.length} tracks, ${HAND.length} hand-written quest
     const foes = () => H(() => __rr.PF.hook.foes());
     /* knock out one chosen enemy (aim again if a moving one slips the first shot) */
     const ko = async (pred, part = "head") => { const f0 = await foes(), t = f0.find(pred); if (!t) return false; for (let k = 0; k < 4 && (await foes()).some(q => q.id === t.id); k++) await shoot((await foes()).findIndex(q => q.id === t.id), part); return !(await foes()).some(q => q.id === t.id); };
-    /* riot shield: a shot on the raised shield clangs off; when he lowers it, a shot knocks him out */
-    await nest({ mission: "assault", start: ["shield", "rifle"], arrive: [], decoys: 0 });
-    await H(() => { __rr.PF.hook.aimAt(0, "body"); __rr.PF.hook.expose(0, false); __rr.PF.hook.fire(); }); await W(200);
-    if ((await foes()).length !== 2 || !(await H(() => __rr.PF.hook.fx())).includes("clang")) bad("a shot on a raised riot shield should clang off");
-    await shoot(0); if ((await foes()).some(f => f.kind === "shield")) bad("a shot when the shield is lowered should knock the shield trooper out");
     /* combos: knock-outs in a row */
-    await shoot(0, "head"); if (!((await H(() => __rr.PF.hook.vehicles())).stat.combo >= 2)) bad("two knock-outs in a row should make a combo");
+    await nest({ mission: "assault", start: ["rifle", "rifle"], arrive: [], decoys: 0 });
+    await shoot(0, "head"); await shoot(0, "head"); if (!((await H(() => __rr.PF.hook.vehicles())).stat.combo >= 2)) bad("two knock-outs in a row should make a combo");
     /* medic: wakes up a knocked-out enemy (once each) unless he is stopped */
     await nest({ mission: "assault", start: ["rifle", "rifle", "medic"], arrive: [], decoys: 0 });
     /* wait (on the game, not the clock: CI runs slower) for the body to land, then send the medic to it */

@@ -53,9 +53,9 @@
     const mission = list[((L.seed >>> 5) + id) % list.length], pick = a => a[Math.floor(r() * a.length)];
     let start, arrive;
     if (w === 1) { start = ["rifle", pick(["rifle", "medic"])]; arrive = [["run", "rifle"], ["chute", "rifle"]]; }
-    else if (w === 2) { start = ["rifle", "shield", pick(["rifle", "medic"])]; arrive = [pick([["zip", "rifle"], ["run", "shield"]]), pick([["jet", "jet"], ["chute", "rifle"]])]; }
-    else if (w === 3) { start = ["rifle", "mortar", pick(["shield", "medic"])]; arrive = [["chute", "rifle"], pick([["zip", "shield"], ["run", "rifle"]]), ["jet", "jet"]]; }
-    else { start = ["rifle", "mortar", pick(["shield", "medic"])]; arrive = [["chute", "rifle"], ["zip", "shield"], ["jet", "jet"]]; }
+    else if (w === 2) { start = ["rifle", "rifle", pick(["rifle", "medic"])]; arrive = [pick([["zip", "rifle"], ["run", "rifle"]]), pick([["jet", "jet"], ["chute", "rifle"]])]; }
+    else if (w === 3) { start = ["rifle", "mortar", pick(["rifle", "medic"])]; arrive = [["chute", "rifle"], pick([["zip", "rifle"], ["run", "rifle"]]), ["jet", "jet"]]; }
+    else { start = ["rifle", "mortar", pick(["rifle", "medic"])]; arrive = [["chute", "rifle"], ["zip", "rifle"], ["jet", "jet"]]; }   /* no riot shields any more (David, Nov 2026: "too hard") */
     if (mission === "duel") start[0] = "fox";
     if (mission === "train") arrive = Array.from({ length: w === 2 ? 2 : 3 }, () => ["train", "rifle"]).concat(arrive.filter(a => a[0] === "jet"));
     const all = start.concat(arrive.map(a => a[1]));
